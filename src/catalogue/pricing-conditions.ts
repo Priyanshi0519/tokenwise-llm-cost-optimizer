@@ -17,6 +17,8 @@ export function hasBaseRates(mode: ReadonlyData<PricingMode>): boolean {
 export interface PricingRequest {
   /** Input used by the pricing threshold. For the supplied bands, include cached reads and writes. */
   inputTokens?: number;
+  /** Input excluding cache reads and writes, for a band that excludes those categories. */
+  ordinaryInputTokens?: number;
   /** Request instant used for UTC schedule matching. */
   scheduledAt?: Date;
   /** Caller-verified Chinese public holiday status for this request instant. */
@@ -25,6 +27,8 @@ export interface PricingRequest {
   includePreview?: boolean;
   mode?: "standard" | "batch";
   useCachedInput?: boolean;
+  /** Disable the base-rate check when the caller validates rates against actual usage. */
+  requireBaseRates?: boolean;
 }
 
 type ScheduleGap = "missing_schedule" | "missing_holiday_status";
@@ -73,7 +77,7 @@ export function resolveModelPricingBand(model: Model, snapshotDate: string, requ
   for (const band of getActivePricingBands(model.pricingBands, snapshotDate)) {
     const condition = band.condition;
     if (condition.kind === "input_tokens") {
-      const count = request.inputTokens;
+      const count = condition.includesCachedAndWrites ? request.inputTokens : request.ordinaryInputTokens;
       if (count === undefined) return { kind: "unresolved", reason: "missing_input_tokens" };
       if (!Number.isSafeInteger(count) || count < 0) return { kind: "unresolved", reason: "invalid_input_tokens" };
       const matchesThreshold = condition.operator === "lte" ? count <= condition.thresholdTokens : count > condition.thresholdTokens;
@@ -98,7 +102,8 @@ export function resolveModelPricingBand(model: Model, snapshotDate: string, requ
   if (matches.length > 1) return { kind: "unresolved", reason: "ambiguous_bands" };
   const { band, assumption } = matches[0];
   const rates = band[mode];
-  if (!hasBaseRates(rates) || (mode === "batch" && model.features.batch.status !== "supported")) {
+  if ((request.requireBaseRates !== false && !hasBaseRates(rates)) ||
+      (mode === "batch" && model.features.batch.status !== "supported")) {
     return { kind: "unresolved", reason: "unavailable_mode" };
   }
   if (request.useCachedInput) {

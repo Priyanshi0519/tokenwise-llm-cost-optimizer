@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { getEligibleModels, type EligibilityOptions } from "./models";
 import type { ModelQualityProfile, QualityTier, ReadonlyData, TaskType } from "./schemas";
 import { snapshot } from "./snapshot";
@@ -6,7 +7,8 @@ const qualityByKey = new Map<string, ReadonlyData<ModelQualityProfile>>(
   snapshot.quality.models.map(model => [model.key, model]),
 );
 
-export type QualityRequirement = "must_stay_frontier" | "good_enough_is_fine" | "cheapest_that_works";
+export const qualityRequirementSchema = z.enum(["must_stay_frontier", "good_enough_is_fine", "cheapest_that_works"]);
+export type QualityRequirement = z.infer<typeof qualityRequirementSchema>;
 
 const passingTiers: Record<QualityRequirement, readonly QualityTier[]> = {
   must_stay_frontier: ["Frontier"],

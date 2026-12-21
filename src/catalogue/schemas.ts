@@ -6,7 +6,7 @@ export const providerIdSchema = z.enum([
 const categorySchema = z.enum(["flagship", "mid-tier", "smallest"]);
 const availabilitySchema = z.enum(["current", "production", "preview", "enterprise_contact_sales"]);
 const statusSchema = z.enum(["supported", "unsupported", "unknown", "not_applicable"]);
-const taskTypeSchema = z.enum([
+export const taskTypeSchema = z.enum([
   "chat", "classification_extraction", "summarisation", "code_generation", "rag_qa", "agentic_multi_step",
 ]);
 const qualityTierSchema = z.enum(["Frontier", "Standard", "Basic", "Unverified"]);
@@ -19,9 +19,10 @@ const historicalDate = z.union([date, z.iso.datetime()]);
 const tokenLimit = z.int().positive();
 const price = z.number().nonnegative();
 const multiplier = z.number().positive();
-const ttl = z.union([z.literal(5), z.literal(30), z.literal(60), z.literal(720)]);
+export const cacheWriteTtlSchema = z.union([z.literal(5), z.literal(30), z.literal(60), z.literal(720)]);
+const ttl = cacheWriteTtlSchema;
 const modelIdSchema = z.string().regex(/^[^:\s]+$/);
-const modelKeySchema = z.templateLiteral([providerIdSchema, ":", modelIdSchema]);
+export const modelKeySchema = z.templateLiteral([providerIdSchema, ":", modelIdSchema]);
 const identityFields = {
   key: modelKeySchema,
   providerId: providerIdSchema,

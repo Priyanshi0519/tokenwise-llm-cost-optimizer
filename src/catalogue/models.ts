@@ -34,6 +34,16 @@ export function getModelByKey(key: string) {
   return modelByKey.get(key);
 }
 
+/** Separate input caps stated in the snapshot specification notes. */
+export function getExplicitMaxInputTokens(model: NonNullable<ReturnType<typeof getModelByKey>>): number | null {
+  if (model.contextAndTimeConditions.contextType === "separate_input_output_limits") {
+    return model.contextWindowTokens;
+  }
+  // The notes name Astra and Sol specifically. Luna's standalone input cap is unverified.
+  if (model.key === "openai:gpt-6.3-astra" || model.key === "openai:gpt-6.2-sol") return 922_000;
+  return null;
+}
+
 export function getModelsByProvider(providerId: ProviderId) {
   return listModels().filter(model => model.providerId === providerId);
 }
