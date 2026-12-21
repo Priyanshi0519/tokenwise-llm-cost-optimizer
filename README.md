@@ -1,6 +1,6 @@
 # TokenWise
 
-TokenWise is an early-stage LLM Cost Optimizer project. It includes a validated pricing and quality catalogue and a deterministic engine for estimating text workload costs. The planned product will help developers, engineering teams, and founders explore ways to reduce API expenditure.
+TokenWise is an early-stage LLM Cost Optimizer project. It includes a validated pricing and quality catalogue and deterministic engines for estimating text workload costs and evaluating savings. The planned product will help developers, engineering teams, and founders explore ways to reduce API expenditure.
 
 ## Local setup
 
@@ -27,6 +27,7 @@ Requirements: Node.js 20.9 or newer and npm.
 npm run lint
 npm run typecheck
 npm test
+npm run build
 ```
 
 Use `npm run test:watch` to run Vitest in watch mode.
@@ -57,3 +58,70 @@ Import `calculateBaselineCost`, `compareCosts`, and `calculateRateCharge` from `
 Each call estimates a homogeneous workload in one pricing band. Use separate estimates for segments that cross token thresholds or pricing schedules. A realized cache average is an accounting input and does not establish reusable-prefix eligibility. Actual invoices may include taxes, tools, regional premiums, and other charges outside the snapshot scope. Model quality assessments do not guarantee workload accuracy. No live billing audit has been performed.
 
 Run `npm test` for the full suite or `npm test -- tests/cost-engine.test.ts` for the engine regressions.
+
+## Deterministic optimisation
+
+The [optimisation module](src/optimisation/index.ts) evaluates five strategies using the local research snapshot. It has no network, clock, LLM or UI dependency. All money is in USD. Results are estimates. Research sources still require independent review.
+
+### Public API
+
+```ts
+import {
+  optimiseWorkload, optimisePortfolio, classifySavings, type OptimisationWorkload,
+} from "@/optimisation";
+
+const code = {
+  id: "code",
+  modelKey: "openai:gpt-6.2-sol",
+  monthlyRequests: 100_000,
+  inputTokensPerRequest: 2000,
+  outputTokensPerRequest: 500,
+  taskType: "code_generation",
+  qualityRequirement: "must_stay_frontier",
+  repeatedPrefixPercent: 0,
+  batchEligiblePercent: 50,
+} satisfies OptimisationWorkload;
+
+const line = optimiseWorkload(code);
+const portfolio = optimisePortfolio([
+  { ...code, assumptions: { stacksWithBatch: true } },
+  { ...code, id: "chat", taskType: "chat", qualityRequirement: "good_enough_is_fine",
+    monthlyRequests: 50_000, batchEligiblePercent: 0 },
+]);
+const cta = classifySavings(portfolio);
+```
+
+- `optimiseWorkload(workload, preferences?, assumptions?)` returns `success`, `invalid_input` with field issues, or `unresolved` with the baseline failure. Only success includes totals. Check `baselineQualityCompliant` separately from pricing success. The actual baseline remains visible even if it fails the quality requirement.
+- A successful line includes `baseline`, `selectedPlan`, `operationalMonthlyCost`, `operationalAnnualCost`, savings, `attribution`, `evaluations`, `alternatives`, `exclusions`, `qualityEvidence`, `conditionalRouting` and `commitment`. Each segment carries the full baseline-engine result, including the resolved band, mode, token categories, source URLs, assumptions, warnings and snapshot date. Use `cost.pricingBand[cost.processingMode]` for its rates. `monthlyCost` includes any router overhead assigned to that segment.
+- `optimisePortfolio(workloads, preferences?, assumptions?)` requires a nonempty list with unique, nonblank IDs after trimming. Each line can override shared assumptions with its own `assumptions` object. A complete result has `kind: "success"` and `totals`. A mixed result has `kind: "partial"`, `knownTotals` over successful lines only and `unresolvedIds`. If every line fails, `kind` is `unresolved` and `knownTotals` is null. Invalid portfolio structure or shared settings produce `invalid_input`. See `workloads` for individual line results.
+- `classifySavings(result)` uses operational monthly savings only. Above $1,000 yields `meterline_consultation`. Below $50 yields `low_savings_price_alert`. Both endpoints belong to `standard_report`. Unpriced and partial results yield `incomplete`.
+
+In this snapshot the code example has $900 current monthly spend. Its 50,000 synchronous requests cost $450 and 50,000 batch requests cost $225. The $675 plan saves $225 monthly (25%) and $2,700 annually. The chat line can switch to Luna for $22.50 monthly. Together the lines go from $1,350 to $697.50, saving $652.50 monthly (48.33%) and $7,830 annually. The illustrative compatible contract adds $139.50 in separate monthly savings.
+
+### Inputs and provenance
+
+[Domain types and Zod schemas](src/optimisation/types.ts) reuse the cost engine's workload fields. [Workload evaluation](src/optimisation/workload.ts) validates the original cost with `calculateBaselineCost` before searching. A missing `processingMode` means standard, and omitting `cache` means uncached. Supply existing realised cache usage, explicit storage, batch mode and `schedule` using the baseline contract. For a partially batched current workload, pass separate homogeneous lines with distinct IDs. All percentages ending in `Percent` range from 0 to 100. Rates and contractual discounts range from 0 to 1.
+
+The result separates the supplied `workload` and `preferences`, caller scenarios in `suppliedAssumptions`, and engine `defaults`. The engine makes no claim that a supplied scenario is measured. `allowModelSwitch` defaults to true for the primary model. Set it to false to keep that model fixed while still testing routing. Set `easyRequestPercent: 0` to disable routing. Cross-provider migration and previews each require opt-in through `allowCrossProvider` and `includePreview`. The default `missingSchedulePolicy` leaves schedule-dependent prices unresolved. Explicit `assume_peak` uses the baseline engine's conservative policy. `requiredCapabilities` can require catalogue support for `caching`, `cacheWrite`, `batch` or `cacheAndBatch`.
+
+### Strategy rules
+
+1. **Model switching.** [Candidate selection](src/optimisation/models.ts) requires public standard rates, eligible availability, applicable pricing, required capabilities and task evidence. `must_stay_frontier` accepts Frontier, `good_enough_is_fine` also accepts Standard and `cheapest_that_works` also accepts Basic. Unverified evidence never qualifies. The baseline engine checks known input, output and context limits. Missing context or an unknown output limit for positive output blocks automatic selection. Unverified separate input caps remain warnings when a context limit is available. The comparison list ranks up to three other qualifying models by full standard uncached monthly cost, then case-sensitive composite key. Its savings are signed against the real baseline. A comparison can cost more than current usage.
+2. **Prompt caching.** [Segment pricing](src/optimisation/segments.ts) floors input tokens times `repeatedPrefixPercent / 100`. Only count potentially reusable, exactly matching, cacheable content. Follow the provider conditions included with each estimate, including instruction placement, breakpoints and any whole-block rules. An unknown minimum blocks a new projection. Mistral's documented blocks use its minimum size, but unknown write pricing blocks a new estimate. Repeated prefixes do not guarantee hits. Provide `cacheHitRate` for expected reads. Separately billed writes also require a positive `cacheWriteRate` (share of all requests writing the prefix) and a valid `cacheWriteTtlMinutes`. Read and write shares must be disjoint. Average reads round down and writes round up to whole tokens. All remaining input is ordinary. Implicit misses without a separate charge use ordinary input.
+
+   For projected explicit storage supply `cacheStorage: { storedTokens, billableHours }` per model, with positive hours up to 744 per billing month. TTL never determines storage time. A shared cache incurs storage once across the model's standard and batch partitions. The current snapshot has a storage price for Gemini Flash-Lite but lacks its cache minimum, so new projections remain blocked. Existing realised usage with explicit storage can still be priced. Omitting hit rate, required write details or applicable pricing prevents a projected saving.
+3. **Batch processing.** For each model allocation, floor requests times `batchEligiblePercent / 100` and give the exact remainder to standard processing. Only asynchronous traffic should qualify. Check completion windows and queue limits in segment warnings. The engine requires supported batch pricing and uses the actual batch table, including any documented derived rates. It checks combined support on cached batch traffic. If stacking fails, it can retain caching on synchronous requests and price batch traffic uncached. Existing batch service carries through a migration when available. Existing cache usage stays with its original model.
+4. **Routing.** Floor the easy share, send the remainder to the complex model and require both counts to be positive. The easy model must have a lower full-volume standard cost and a task tier no higher than the complex model. Both meet the same minimum unless `easyQualityRequirement` explicitly changes the easy route. Absent `easyRequestPercent`, the named 30% illustration appears only as a conditional scenario. `monthlyRoutingOverhead` is charged once on the first easy segment or explicitly excluded if omitted. Validate the split, classifier errors, latency, per-route cache lifecycle and token counts on real traffic. No classifier accuracy is assumed.
+5. **Committed capacity.** [Reporting](src/optimisation/report.ts) applies `commitmentDiscount` (default 0.20) only to eligible residual token spend. `commitmentEligible: false` disables the opportunity. Unknown eligibility yields a hypothetical scenario. Batch and cached segments require explicit `stacksWithBatch` and `stacksWithCache` respectively, including both flags for a combined segment. Storage, router overhead and out-of-scope fees such as taxes receive no discount. A compatible $450 residual after $900 baseline spend saves another $90, for $360 conditional final cost and $540 total savings. All contract savings remain separate from operational totals, attribution and CTAs. Negotiate provider-specific terms and check minimum spend, duration, underutilisation and vendor lock-in.
+
+### Search, reconciliation and limitations
+
+[Search](src/optimisation/search.ts) starts with the observed baseline, visits eligible single models in standard cost and key order, then distinct ordered routing pairs. It prices each model at the full, complex and easy volumes as applicable. Each allocation tests its reference usage and any valid projected cache, each without new batch, with the eligible batch share, and where applicable with uncached batch alongside synchronous caching. Each route chooses independently from these configurations. The search pairs prepriced legs and selects the lowest operational cost within this bounded set. It retains the first plan on relative ties within `1e-12`, preserving the baseline when no material reduction exists. Illustrative routes never compete with operational plans.
+
+For M catalogue models and at most K configurations per allocation (K ≤ 6), pricing takes O(MK) baseline calls, sorting takes O(M log M) and pair evaluation takes O(M²K²) time per workload. The search retains O(MK) working space. Portfolio work scales linearly with line count. There is no global optimality claim across arbitrary traffic splits, cache lifetimes, schedules or contracts.
+
+Monthly plan cost is the sum of mutually exclusive segments. Monthly savings equal baseline minus that sum. Annual figures multiply monthly values by 12. Percentage is 100 times savings divided by baseline, or null at zero spend. [Portfolio aggregation](src/optimisation/portfolio.ts) uses the aggregate monetary values for this ratio.
+
+Attribution follows the selected path in order of primary model change, routing including overhead, cache changes and batching. Each amount is the previous cost minus the next cost. The engine reprices the same partitions before new batching. Removing an incompatible existing cache can therefore have a negative contribution. Marginal amounts telescope to operational savings within floating-point tolerance. Never sum the separate `evaluations[].standalone` comparisons or add conditional scenarios to these contributions.
+
+All segments use the supplied token averages and representative schedule. Actual token usage can change across models, especially with different tokenizers or high reasoning effort. Quality tiers do not guarantee equivalent accuracy. Review API compatibility, migration effort, regional processing and data handling. Batch eligibility and cache rates are assumed representative within each route. Independent floors can leave a fractional allocation's last request synchronous. No taxes, setup expenses, classifier reliability, cross-workload cache sharing or pooled commitment thresholds are modelled. Run `npm test -- tests/optimisation.test.ts` for the optimiser regressions.
