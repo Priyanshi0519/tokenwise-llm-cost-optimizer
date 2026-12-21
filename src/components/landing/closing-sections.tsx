@@ -13,7 +13,7 @@ const faqs = [
   { question: "Is TokenWise free?", answer: "Yes. The calculator is planned as a free tool with no account required. It is currently under development." },
   { question: "How accurate are the savings estimates?", answer: "The planned estimates will depend on the usage you enter, published rates and the assumptions shown in your report. Your actual bill may differ as usage or rates change." },
   { question: "Is my data stored?", answer: "The current site does not collect workload or contact information. Storage details for future features will be explained when they become available." },
-  { question: "Which LLM providers are supported?", answer: "OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek and Groq are planned. The pricing catalogue is still under development." },
+  { question: "Which LLM providers are in the research catalogue?", answer: "The research snapshot covers OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, Groq and Together AI. The calculator is still under development." },
   { question: "Do I need to connect my API keys?", answer: "No. The calculator is designed to estimate costs from workload details without asking for your LLM API keys." },
 ];
 

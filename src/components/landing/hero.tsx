@@ -1,8 +1,7 @@
 import { Check, TrendingDown } from "lucide-react";
+import { listProviders } from "@/catalogue/models";
 import { ActionLink } from "@/components/ui/action-link";
 import { ReportPreview } from "./report-preview";
-
-const providers = ["OpenAI", "Anthropic", "Google Gemini", "Mistral", "DeepSeek", "Groq"];
 
 export function Hero() {
   return (
@@ -28,8 +27,8 @@ export function Providers() {
   return (
     <section className="providers" aria-labelledby="providers-title">
       <div className="shell">
-        <h2 id="providers-title" className="eyebrow">Planned provider coverage</h2>
-        <ul>{providers.map((provider) => <li key={provider}>{provider}</li>)}</ul>
+        <h2 id="providers-title" className="eyebrow">Research catalogue providers</h2>
+        <ul>{listProviders().map(({ providerId, displayName }) => <li key={providerId}>{displayName}</li>)}</ul>
       </div>
     </section>
   );

@@ -32,9 +32,9 @@ The planned estimates will depend on the usage you enter, published rates and th
 
 The current site does not collect workload or contact information. Storage details for future features will be explained when they become available.
 
-### Which LLM providers are supported?
+### Which LLM providers are in the research catalogue?
 
-OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek and Groq are planned. The pricing catalogue is still under development.
+The research snapshot covers OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, Groq and Together AI. The calculator is still under development.
 
 ### Do I need to connect my API keys?
 

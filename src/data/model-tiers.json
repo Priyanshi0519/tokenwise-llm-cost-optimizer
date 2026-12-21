@@ -1,0 +1,1753 @@
+{
+  "schemaVersion": "1.0.0",
+  "asOf": "2026-12-21",
+  "methodology": {
+    "taskKeys": [
+      "chat",
+      "classification_extraction",
+      "summarisation",
+      "code_generation",
+      "rag_qa",
+      "agentic_multi_step"
+    ],
+    "tierDefinitions": {
+      "Frontier": "Current leading evidence on task or close proxy, with comparable strong measured results; not inferred from price.",
+      "Standard": "Defensible routine or moderately complex task fit, using model-specific benchmark or explicit capabilities; not a claim of measured task accuracy.",
+      "Basic": "Evidence supports simple or supervised work only, or measured relative weakness on relevant proxy.",
+      "Unverified": "Insufficient task-specific evidence; excluded from automatic quality routing until confirmed."
+    },
+    "rules": [
+      "Quality tier is an engineering judgment, not a published benchmark tier.",
+      "Benchmarks are labeled separately from documentation-based engineering assessment. All evidence is tied to the indicated release and, when available, effort and benchmark version.",
+      "Do not combine scores across benchmark versions or treat different harnesses as equivalent. No live application evaluations conducted.",
+      "Classification and extraction use structured output and instruction following as proxies; semantic accuracy must be verified. Summarisation uses context reasoning or explicit documentation as proxies, not proof of faithful compression. RAG combines retrieval and generation; evidence here concerns generation or context use only.",
+      "For model choice, use cost only after quality, availability, and context requirements are satisfied; do not auto-downgrade missing tiers.",
+      "Hosted model quality depends on runtime, quantization, model snapshot and settings."
+    ],
+    "researchCutoff": "2026-12-21"
+  },
+  "models": [
+    {
+      "key": "openai:gpt-6.3-astra",
+      "providerId": "openai",
+      "providerName": "OpenAI",
+      "modelId": "gpt-6.3-astra",
+      "displayName": "GPT-6.3 Astra",
+      "category": "flagship",
+      "tasks": {
+        "chat": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://arena.ai/leaderboard/chat/text"
+          ],
+          "benchmarkOrDocumentation": "Text Arena overall",
+          "evidence": "Rank 1 at max effort, rating approximately 1550.",
+          "placementReason": "Direct head-to-head user preference places Astra at the top of current chat snapshot.",
+          "limitations": "Preference leaderboard snapshot Dec 17, 2026; effort-specific, not factuality or financial performance.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://developers.openai.com/api/docs/models/gpt-6.3-astra"
+          ],
+          "benchmarkOrDocumentation": "Structured outputs",
+          "evidence": "Model supports structured output and function calls.",
+          "placementReason": "Suitable for complex schema-constrained extraction; no evidence it beats cheap specialist models on labels.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/zh/articles/gpt-6-3-astra-new-number-two-intelligence"
+          ],
+          "benchmarkOrDocumentation": "AA-Briefcase",
+          "evidence": "Elo 1755 in knowledge work reported Dec 11.",
+          "placementReason": "Strong document reasoning supports high-quality synthesis, but direct summarisation leaderboard absent.",
+          "limitations": "Long-context/knowledge work is a proxy, not direct summarisation faithfulness; validate omissions and invented details.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/zh/articles/gpt-6-3-astra-new-number-two-intelligence"
+          ],
+          "benchmarkOrDocumentation": "FrontierCode-AA 2.0",
+          "evidence": "48% at max effort, near Fable 5.2.",
+          "placementReason": "Near-leading repo-level coding evidence warrants Frontier.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://developers.openai.com/api/docs/models/gpt-6.3-astra"
+          ],
+          "benchmarkOrDocumentation": "Tools and context",
+          "evidence": "1.05M context and search tools, with reasoning support.",
+          "placementReason": "Supports retrieval-augmented answer workflow; no direct comparative grounded QA test confirmed.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/es/articles/artificial-analysis-intelligence-index-v5-1"
+          ],
+          "benchmarkOrDocumentation": "Intelligence Index v5.1",
+          "evidence": "61 at max effort, second in dated snapshot; index includes terminal, automation and code tasks.",
+          "placementReason": "Very strong across multi-step benchmarks; Frontier at high effort.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "openai:gpt-6.2-sol",
+      "providerId": "openai",
+      "providerName": "OpenAI",
+      "modelId": "gpt-6.2-sol",
+      "displayName": "GPT-6.2 Sol",
+      "category": "mid-tier",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://openai.com/index/introducing-gpt-6-2-astra-sol/"
+          ],
+          "benchmarkOrDocumentation": "Everyday work",
+          "evidence": "Provider positions Sol as versatile everyday model.",
+          "placementReason": "Good broad chat choice, but no matching chat preference rank collected.",
+          "limitations": "Proxy benchmark does not directly measure the target task; tier is a subjective engineering assessment, not a measured accuracy guarantee.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://developers.openai.com/api/docs/models/gpt-6.2-sol"
+          ],
+          "benchmarkOrDocumentation": "Structured outputs",
+          "evidence": "Model documentation supports structured outputs.",
+          "placementReason": "Well suited to extraction with schema validation, not necessarily better than Luna.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://openai.com/index/introducing-gpt-6-2-astra-sol/"
+          ],
+          "benchmarkOrDocumentation": "Professional outputs",
+          "evidence": "Provider reports improvements in document outputs and adherence to templates.",
+          "placementReason": "Strong evidence for document handling, not specific factual summarisation scores.",
+          "limitations": "Long-context/knowledge work is a proxy, not direct summarisation faithfulness; validate omissions and invented details.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/gemini/"
+          ],
+          "benchmarkOrDocumentation": "FrontierCode 2.0",
+          "evidence": "43.8% in DeepMind comparative table; OpenAI also reports near Astra 6.2 on FrontierCode.",
+          "placementReason": "Competitive with frontier coding models even though mid-tier.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/gemini/"
+          ],
+          "benchmarkOrDocumentation": "GraphWalks",
+          "evidence": "80.1% F1 on 256K to 1M BFS in comparative table.",
+          "placementReason": "Retrieves relationships in long context; good candidate but not direct RAG.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/es/articles/artificial-analysis-intelligence-index-v5-1"
+          ],
+          "benchmarkOrDocumentation": "Intelligence Index v5.1",
+          "evidence": "54 at max; comparable to Carbon high (55).",
+          "placementReason": "Scores close to higher-priced frontier systems on multi-task index; high effort required.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "openai:gpt-6-luna",
+      "providerId": "openai",
+      "providerName": "OpenAI",
+      "modelId": "gpt-6-luna",
+      "displayName": "GPT-6 Luna",
+      "category": "smallest",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://developers.openai.com/api/docs/models/gpt-6-luna"
+          ],
+          "benchmarkOrDocumentation": "Focused high-volume tasks",
+          "evidence": "Provider recommends Luna for efficient focused tasks.",
+          "placementReason": "Suitable for simple chat and routine support; not evidence of frontier conversation.",
+          "limitations": "Proxy benchmark does not directly measure the target task; tier is a subjective engineering assessment, not a measured accuracy guarantee.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://developers.openai.com/api/docs/changelog"
+          ],
+          "benchmarkOrDocumentation": "Decisions API, Oct 22",
+          "evidence": "Provider documents Luna for structured high-volume decision tasks.",
+          "placementReason": "Simple classification and extraction can be Standard despite low provider tier.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/gpt-6-luna"
+          ],
+          "benchmarkOrDocumentation": "AA-LCR v1.1",
+          "evidence": "83.3% at max effort.",
+          "placementReason": "Strong context reasoning supports routine document synthesis, not direct summary benchmark.",
+          "limitations": "Long-context/knowledge work is a proxy, not direct summarisation faithfulness; validate omissions and invented details.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Basic",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/gpt-6-luna"
+          ],
+          "benchmarkOrDocumentation": "FrontierCode-AA 2.0",
+          "evidence": "25.2% at max.",
+          "placementReason": "Lower complex code score than frontier; useful for bounded snippets and simple code.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/gpt-6-luna"
+          ],
+          "benchmarkOrDocumentation": "AA-LCR v1.1",
+          "evidence": "83.3% at max; AA-Omniscience accuracy 39.63%.",
+          "placementReason": "Good context use but factual accuracy warns against frontier designation.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/gpt-6-luna"
+          ],
+          "benchmarkOrDocumentation": "AutomationBench-AA v1.5",
+          "evidence": "45.9% max; calendar benchmark 0%.",
+          "placementReason": "Can execute constrained automation tasks, but unreliable on some workflows.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "anthropic:claude-fable-5-2",
+      "providerId": "anthropic",
+      "providerName": "Anthropic",
+      "modelId": "claude-fable-5-2",
+      "displayName": "Claude Fable 5.2",
+      "category": "flagship",
+      "tasks": {
+        "chat": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://arena.ai/leaderboard/chat/text"
+          ],
+          "benchmarkOrDocumentation": "Text Arena",
+          "evidence": "Rank 6 at max effort on Dec 17.",
+          "placementReason": "Top group on broad conversation preference.",
+          "limitations": "Preference leaderboard snapshot Dec 17, 2026; effort-specific, not factuality or financial performance.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://platform.claude.com/docs/en/models/overview"
+          ],
+          "benchmarkOrDocumentation": "Messages API capabilities",
+          "evidence": "Claude family supports structured outputs and long context.",
+          "placementReason": "Reasoning can help ambiguous extraction, but no direct superiority on label or field tests.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://www.anthropic.com/claude-fable-and-mythos-5-2?trk=public_post_comment-text"
+          ],
+          "benchmarkOrDocumentation": "AA-Briefcase",
+          "evidence": "66.1% and 1785 Elo in provider-reported knowledge-work evaluation.",
+          "placementReason": "Supports document synthesis; no direct summary-specific metric.",
+          "limitations": "Long-context/knowledge work is a proxy, not direct summarisation faithfulness; validate omissions and invented details.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://www.anthropic.com/claude-fable-and-mythos-5-2?trk=public_post_comment-text"
+          ],
+          "benchmarkOrDocumentation": "FrontierCode 2.0 and FrontierSWE v2",
+          "evidence": "49.1% xhigh and 69.9% respectively.",
+          "placementReason": "High agentic coding results support Frontier.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://www.anthropic.com/claude-fable-and-mythos-5-2?trk=public_post_comment-text"
+          ],
+          "benchmarkOrDocumentation": "WANDR",
+          "evidence": "82.1% in provider evaluation.",
+          "placementReason": "Strong evidence for multi-step web information seeking; not a direct grounded RAG evaluation.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/es/articles/artificial-analysis-intelligence-index-v5-1"
+          ],
+          "benchmarkOrDocumentation": "Intelligence Index v5.1",
+          "evidence": "62 max, leading the Dec 18 composite.",
+          "placementReason": "Leading general multi-step results plus provider long-horizon positioning.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "anthropic:claude-sonnet-5-5",
+      "providerId": "anthropic",
+      "providerName": "Anthropic",
+      "modelId": "claude-sonnet-5-5",
+      "displayName": "Claude Sonnet 5.5",
+      "category": "mid-tier",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://www.anthropic.com/claude-sonnet-5-5?trk=article-ssr-frontend-pulse_x-social-details_comments-action-comment-text"
+          ],
+          "benchmarkOrDocumentation": "Everyday tasks",
+          "evidence": "Provider highlights well-scoped daily work and polished outputs.",
+          "placementReason": "Strong default for routine conversations without directly measured leading chat rank.",
+          "limitations": "Proxy benchmark does not directly measure the target task; tier is a subjective engineering assessment, not a measured accuracy guarantee.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://platform.claude.com/docs/en/models/overview"
+          ],
+          "benchmarkOrDocumentation": "Structured outputs",
+          "evidence": "Balanced text model supports structured workflows.",
+          "placementReason": "Expected dependable schema-constrained extraction after application validation.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://www.anthropic.com/claude-sonnet-5-5?trk=article-ssr-frontend-pulse_x-social-details_comments-action-comment-text"
+          ],
+          "benchmarkOrDocumentation": "Polished documents",
+          "evidence": "Provider describes document and slide creation as a strength.",
+          "placementReason": "Reasonable everyday synthesis model; no direct summary accuracy score.",
+          "limitations": "Long-context/knowledge work is a proxy, not direct summarisation faithfulness; validate omissions and invented details.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://www.anthropic.com/claude-sonnet-5-5?trk=article-ssr-frontend-pulse_x-social-details_comments-action-comment-text"
+          ],
+          "benchmarkOrDocumentation": "Terminal-Bench 4.0",
+          "evidence": "70.6% compared with 10.3% for predecessor Sonnet 5.",
+          "placementReason": "Strong agentic coding evidence, despite mid-tier position.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/gemini/"
+          ],
+          "benchmarkOrDocumentation": "GraphWalks",
+          "evidence": "77.9% F1 in published comparison over 256K–1M context.",
+          "placementReason": "Supports document QA, but graph retrieval is not evidence of correct citations.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/gemini/"
+          ],
+          "benchmarkOrDocumentation": "AutomationBench v1.5",
+          "evidence": "35.0% in Helium comparative table.",
+          "placementReason": "Useful for scoped automation, but notably below Helium in this workflow benchmark.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "anthropic:claude-haiku-5-5",
+      "providerId": "anthropic",
+      "providerName": "Anthropic",
+      "modelId": "claude-haiku-5-5",
+      "displayName": "Claude Haiku 5.5",
+      "category": "smallest",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://www.anthropic.com/claude-haiku-5-5?lid=1gUAjK2KSYNpOMc2m"
+          ],
+          "benchmarkOrDocumentation": "Live customer support",
+          "evidence": "Provider recommends fast customer support.",
+          "placementReason": "Routine chat can be Standard regardless of small category.",
+          "limitations": "Proxy benchmark does not directly measure the target task; tier is a subjective engineering assessment, not a measured accuracy guarantee.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://www.anthropic.com/claude-haiku-5-5?lid=1gUAjK2KSYNpOMc2m"
+          ],
+          "benchmarkOrDocumentation": "Classification and routing",
+          "evidence": "Provider explicitly recommends repetitive classification workloads.",
+          "placementReason": "Strong task fit for high-volume classification; no independent direct extraction accuracy available.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://www.anthropic.com/claude-haiku-5-5?lid=1gUAjK2KSYNpOMc2m"
+          ],
+          "benchmarkOrDocumentation": "Summaries and compaction",
+          "evidence": "Provider explicitly names summary and compaction tasks.",
+          "placementReason": "Standard for routine bounded summaries; verify fidelity in domain.",
+          "limitations": "Long-context/knowledge work is a proxy, not direct summarisation faithfulness; validate omissions and invented details.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Basic",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/articles/artificial-analysis-intelligence-index-v5?utm%3Cem%3Esource=alphasignal"
+          ],
+          "benchmarkOrDocumentation": "FrontierCode 2.0",
+          "evidence": "20% at max in v5 launch article.",
+          "placementReason": "Not a strong complex repo coding model; suitable for small edits or helper tasks.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://www.anthropic.com/claude-haiku-5-5?lid=1gUAjK2KSYNpOMc2m"
+          ],
+          "benchmarkOrDocumentation": "Database queries",
+          "evidence": "Provider identifies database query workloads as a fit.",
+          "placementReason": "Suitable for narrowly scoped retrieval tasks; no grounded QA benchmark collected.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Basic",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://www.anthropic.com/claude-haiku-5-5?lid=1gUAjK2KSYNpOMc2m"
+          ],
+          "benchmarkOrDocumentation": "Coding subagents",
+          "evidence": "Recommended as a worker alongside Sonnet and Opus.",
+          "placementReason": "Basic as an independent orchestrator; potentially effective as supervised worker.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "google:gemini-4-carbon",
+      "providerId": "google",
+      "providerName": "Google Gemini",
+      "modelId": "gemini-4-carbon",
+      "displayName": "Gemini Carbon",
+      "category": "flagship",
+      "tasks": {
+        "chat": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://arena.ai/leaderboard/chat/text"
+          ],
+          "benchmarkOrDocumentation": "Text Arena",
+          "evidence": "Rank 2 high effort in Dec 17 snapshot.",
+          "placementReason": "Direct high preference for chat.",
+          "limitations": "Preference leaderboard snapshot Dec 17, 2026; effort-specific, not factuality or financial performance.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://aistudio.google.com/docs/choosing-a-model"
+          ],
+          "benchmarkOrDocumentation": "Structured outputs",
+          "evidence": "Gemini 4 models offer structured output and tools.",
+          "placementReason": "Useful for complex extraction, but no label accuracy metric proves Frontier.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/gemini/"
+          ],
+          "benchmarkOrDocumentation": "GraphWalks 256K–1M",
+          "evidence": "96.2% BFS F1.",
+          "placementReason": "Strong long-context understanding supports synthesis; no direct summary faithfulness score.",
+          "limitations": "Long-context/knowledge work is a proxy, not direct summarisation faithfulness; validate omissions and invented details.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/gemini/"
+          ],
+          "benchmarkOrDocumentation": "Terminal-Bench 4.0",
+          "evidence": "65.2% in published provider comparison.",
+          "placementReason": "Strong coding automation in frontier group.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/gemini/"
+          ],
+          "benchmarkOrDocumentation": "GraphWalks",
+          "evidence": "96.2% BFS F1 in 256K–1M range.",
+          "placementReason": "Very strong retrieval-style context reasoning; Standard for RAG pending citation evaluation.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/gemini/"
+          ],
+          "benchmarkOrDocumentation": "AutomationBench",
+          "evidence": "53.9% in Carbon table.",
+          "placementReason": "High among comparison models for multi-step business workflows.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "google:gemini-4-neon",
+      "providerId": "google",
+      "providerName": "Google Gemini",
+      "modelId": "gemini-4-neon",
+      "displayName": "Gemini Neon",
+      "category": "mid-tier",
+      "tasks": {
+        "chat": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://arena.ai/leaderboard/chat/text"
+          ],
+          "benchmarkOrDocumentation": "Text Arena",
+          "evidence": "Rank 4 xhigh, Dec 17.",
+          "placementReason": "Top-group chat preference despite being middle-priced.",
+          "limitations": "Preference leaderboard snapshot Dec 17, 2026; effort-specific, not factuality or financial performance.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://aistudio.google.com/docs/choosing-a-model"
+          ],
+          "benchmarkOrDocumentation": "Structured output",
+          "evidence": "Neon supports schema-based output and multimodal inputs.",
+          "placementReason": "Good complex extraction candidate, no direct label score.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/gemini/"
+          ],
+          "benchmarkOrDocumentation": "GraphWalks",
+          "evidence": "95.2% F1 over 256K to 1M context.",
+          "placementReason": "Strong context synthesis proxy; cannot infer summary completeness.",
+          "limitations": "Long-context/knowledge work is a proxy, not direct summarisation faithfulness; validate omissions and invented details.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/gemini/"
+          ],
+          "benchmarkOrDocumentation": "FrontierCode 2.0",
+          "evidence": "46.2%; Terminal-Bench 4.1 cheating-adjusted 65.2%.",
+          "placementReason": "Current high-quality software engineering model.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/gemini/"
+          ],
+          "benchmarkOrDocumentation": "GraphWalks",
+          "evidence": "95.2% F1 in long-context BFS.",
+          "placementReason": "Strong source-navigation proxy; retrieval engine and citation evaluation still required.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Frontier",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/gemini/"
+          ],
+          "benchmarkOrDocumentation": "Agents’ Last Exam v1.1",
+          "evidence": "75.8%, above Opus 5.5 71.6% and Sol 73.0% in table.",
+          "placementReason": "Strong comparative multi-step performance, despite mid-tier.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "google:gemini-3.5-flash-lite",
+      "providerId": "google",
+      "providerName": "Google Gemini",
+      "modelId": "gemini-3.5-flash-lite",
+      "displayName": "Gemini 3.5 Flash-Lite",
+      "category": "smallest",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite"
+          ],
+          "benchmarkOrDocumentation": "Low-latency model",
+          "evidence": "Stable, efficient general-purpose multimodal model.",
+          "placementReason": "Good for routine chat, no direct Arena placement verified.",
+          "limitations": "Proxy benchmark does not directly measure the target task; tier is a subjective engineering assessment, not a measured accuracy guarantee.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite"
+          ],
+          "benchmarkOrDocumentation": "Structured outputs",
+          "evidence": "Model card supports structured outputs.",
+          "placementReason": "Appropriate high-throughput extraction with schema checks.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/model-cards/gemini-3-5-flash-lite/"
+          ],
+          "benchmarkOrDocumentation": "CharXiv reasoning",
+          "evidence": "74.5% on complex chart synthesis, no tools.",
+          "placementReason": "Information synthesis capability is useful for summaries of structured content; direct text summaries untested.",
+          "limitations": "Long-context/knowledge work is a proxy, not direct summarisation faithfulness; validate omissions and invented details.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/model-cards/gemini-3-5-flash-lite/"
+          ],
+          "benchmarkOrDocumentation": "SWE-Bench Pro public",
+          "evidence": "54.2% (above previous Flash-Lite 38.3%).",
+          "placementReason": "Solid code benchmark, older evaluation version than latest frontier systems.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite"
+          ],
+          "benchmarkOrDocumentation": "Context and search",
+          "evidence": "1M input limit and URL/search support.",
+          "placementReason": "Reasonable low-cost RAG candidate when grounding checked.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://deepmind.google/models/model-cards/gemini-3-5-flash-lite/"
+          ],
+          "benchmarkOrDocumentation": "OSWorld-Verified",
+          "evidence": "74.0%; Terminal-bench 2.1 54.0%.",
+          "placementReason": "Can do meaningful bounded agent tasks; benchmarking older than current frontier.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "mistral:mistral-large-4-0",
+      "providerId": "mistral",
+      "providerName": "Mistral",
+      "modelId": "mistral-large-4-0",
+      "displayName": "Mistral Large 4",
+      "category": "flagship",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://docs.mistral.ai/models/mistral-large-4-0"
+          ],
+          "benchmarkOrDocumentation": "Hybrid instruct/reasoning model",
+          "evidence": "GA general assistant with multilingual fluency.",
+          "placementReason": "Capable general chat; no directly verified arena ranking.",
+          "limitations": "Proxy benchmark does not directly measure the target task; tier is a subjective engineering assessment, not a measured accuracy guarantee.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://docs.mistral.ai/models/mistral-large-4-0"
+          ],
+          "benchmarkOrDocumentation": "Structured outputs",
+          "evidence": "Model card lists structured output.",
+          "placementReason": "Supports extraction; no accuracy metric.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://docs.mistral.ai/models/mistral-large-4-0"
+          ],
+          "benchmarkOrDocumentation": "Document QnA and context",
+          "evidence": "Document QnA with 1M context.",
+          "placementReason": "Supports source synthesis, not independent faithfulness validation.",
+          "limitations": "Long-context/knowledge work is a proxy, not direct summarisation faithfulness; validate omissions and invented details.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/comparisons/mistral-large-4-vs-mistral-small-4"
+          ],
+          "benchmarkOrDocumentation": "Intelligence Index v5.1",
+          "evidence": "24 at high effort; includes coding tasks.",
+          "placementReason": "General capability proxy suggests mid-level complex coding, no specific current GA coding score.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://docs.mistral.ai/models/mistral-large-4-0"
+          ],
+          "benchmarkOrDocumentation": "Document QnA",
+          "evidence": "QnA and function calls listed.",
+          "placementReason": "Directly relevant capability, not quantitative grounded accuracy.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/comparisons/mistral-large-4-vs-mistral-small-4"
+          ],
+          "benchmarkOrDocumentation": "Intelligence Index v5.1",
+          "evidence": "24 high effort; index includes terminal and business automation.",
+          "placementReason": "Moderate compared with leading models; use supervised tool loops.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "mistral:mistral-small-4-0-26-03",
+      "providerId": "mistral",
+      "providerName": "Mistral",
+      "modelId": "mistral-small-4-0-26-03",
+      "displayName": "Mistral Small 4",
+      "category": "mid-tier",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://docs.mistral.ai/models/mistral-small-4-0-26-03"
+          ],
+          "benchmarkOrDocumentation": "Hybrid instruct model",
+          "evidence": "GA chat and reasoning model.",
+          "placementReason": "Routine assistance supported; complex chat preference unverified.",
+          "limitations": "Proxy benchmark does not directly measure the target task; tier is a subjective engineering assessment, not a measured accuracy guarantee.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://docs.mistral.ai/models/mistral-small-4-0-26-03"
+          ],
+          "benchmarkOrDocumentation": "Structured outputs",
+          "evidence": "Model supports structured outputs.",
+          "placementReason": "Useful for bounded extraction with schema validation.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Unverified",
+          "evidenceType": "insufficient_task_specific_evidence",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/comparisons/mistral-small-4-vs-qwen3-max-thinking"
+          ],
+          "benchmarkOrDocumentation": "AA-LCR v1.1",
+          "evidence": "50% long-context reasoning in prior comparison.",
+          "placementReason": "No direct enough summary evidence or task-specific evaluation.",
+          "limitations": "No sufficiently specific validation for this placement; do not silently map Unverified to Basic.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://docs.mistral.ai/models/mistral-small-4-0-26-03"
+          ],
+          "benchmarkOrDocumentation": "Devstral integration",
+          "evidence": "Provider reports hybrid instruction, reasoning and coding model.",
+          "placementReason": "Good candidate for bounded code tasks, not independently validated as frontier.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Basic",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/comparisons/mistral-small-4-vs-qwen3-max-thinking"
+          ],
+          "benchmarkOrDocumentation": "AA-LCR v1.1",
+          "evidence": "50% in Reasoning setting.",
+          "placementReason": "Some context reasoning but notable limitations for difficult source QA.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Basic",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/comparisons/mistral-small-4-vs-qwen3-max-thinking"
+          ],
+          "benchmarkOrDocumentation": "AutomationBench-AA",
+          "evidence": "1% in comparison snapshot.",
+          "placementReason": "Low automation score supports Basic for simple supervised tool steps only.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "mistral:ministral-3b-2512",
+      "providerId": "mistral",
+      "providerName": "Mistral",
+      "modelId": "ministral-3b-2512",
+      "displayName": "Ministral 3 (3B)",
+      "category": "smallest",
+      "tasks": {
+        "chat": {
+          "tier": "Basic",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://docs.mistral.ai/models/ministral-3-3b-25-12"
+          ],
+          "benchmarkOrDocumentation": "Compact edge model",
+          "evidence": "3B model intended for efficient deployments.",
+          "placementReason": "Basic chat for narrow prompts; no current preference benchmark.",
+          "limitations": "Proxy benchmark does not directly measure the target task; tier is a subjective engineering assessment, not a measured accuracy guarantee.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://docs.mistral.ai/models/ministral-3-3b-25-12"
+          ],
+          "benchmarkOrDocumentation": "Structured outputs",
+          "evidence": "API supports structured output.",
+          "placementReason": "Potential Standard for simple field extraction, contingent on validation.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Basic",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/comparisons/minimax-m2-7-vs-ministral-3-3b"
+          ],
+          "benchmarkOrDocumentation": "AA-LCR v1.1",
+          "evidence": "17% long-context reasoning.",
+          "placementReason": "Limited long-context handling; restrict to short, simple summaries.",
+          "limitations": "Long-context/knowledge work is a proxy, not direct summarisation faithfulness; validate omissions and invented details.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Unverified",
+          "evidenceType": "insufficient_task_specific_evidence",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/comparisons/minimax-m2-7-vs-ministral-3-3b"
+          ],
+          "benchmarkOrDocumentation": "Intelligence Index",
+          "evidence": "Composite 5 in an older comparison, not a separate coding score.",
+          "placementReason": "Not enough direct coding evidence for a defensible tier.",
+          "limitations": "No sufficiently specific validation for this placement; do not silently map Unverified to Basic.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Basic",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/comparisons/minimax-m2-7-vs-ministral-3-3b"
+          ],
+          "benchmarkOrDocumentation": "AA-LCR v1.1",
+          "evidence": "17% long-context reasoning.",
+          "placementReason": "Basic RAG for short, single-source questions only.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Basic",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/comparisons/minimax-m2-7-vs-ministral-3-3b"
+          ],
+          "benchmarkOrDocumentation": "AutomationBench-AA",
+          "evidence": "1% in prior comparison.",
+          "placementReason": "Not suitable for complex autonomous agents; basic supervised steps.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "deepseek:deepseek-v4-pro",
+      "providerId": "deepseek",
+      "providerName": "DeepSeek",
+      "modelId": "deepseek-v4-pro",
+      "displayName": "DeepSeek V4 Pro",
+      "category": "flagship",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://api-docs.deepseek.com/quick_start/pricing/"
+          ],
+          "benchmarkOrDocumentation": "Current Pro API",
+          "evidence": "General text and reasoning modes offered.",
+          "placementReason": "Broad chat support, no direct preference benchmark verified for 0813.",
+          "limitations": "Proxy benchmark does not directly measure the target task; tier is a subjective engineering assessment, not a measured accuracy guarantee.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://api-docs.deepseek.com/quick_start/pricing/"
+          ],
+          "benchmarkOrDocumentation": "JSON Output",
+          "evidence": "API supports JSON output and tool calls.",
+          "placementReason": "Structured extraction is feasible; semantic correctness requires tests.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Unverified",
+          "evidenceType": "insufficient_task_specific_evidence",
+          "sourceUrls": [
+            "https://api-docs.deepseek.com/updates/"
+          ],
+          "benchmarkOrDocumentation": "V4 Pro release",
+          "evidence": "Agent-focused 0813 update and reasoning results; no summary-specific metric.",
+          "placementReason": "Do not infer summarisation capability solely from reasoning or context size.",
+          "limitations": "No sufficiently specific validation for this placement; do not silently map Unverified to Basic.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://api-docs.deepseek.com/updates/"
+          ],
+          "benchmarkOrDocumentation": "DeepSWE / NL2Repo",
+          "evidence": "62.7 / 61.5 in Aug 13 GA release.",
+          "placementReason": "Strong coding but older benchmark and harness than current frontier snapshot.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://api-docs.deepseek.com/updates/"
+          ],
+          "benchmarkOrDocumentation": "HLE without / with tools",
+          "evidence": "42.7 / 60.0 in Aug 13 release.",
+          "placementReason": "General knowledge/reasoning and retrieval tools support QA; not grounded RAG accuracy.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://api-docs.deepseek.com/updates/"
+          ],
+          "benchmarkOrDocumentation": "Toolathlon-Verified and AutomationBench public",
+          "evidence": "74.1 and 31.8 in Aug 13 release.",
+          "placementReason": "Good tool use, but lower business-workflow results; Standard for general orchestration.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "deepseek:deepseek-flash",
+      "providerId": "deepseek",
+      "providerName": "DeepSeek",
+      "modelId": "deepseek-flash",
+      "displayName": "DeepSeek V4.1 Flash",
+      "category": "smallest",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://api-docs.deepseek.com/quick_start/pricing/"
+          ],
+          "benchmarkOrDocumentation": "Current Flash API",
+          "evidence": "General non-thinking and reasoning text generation available.",
+          "placementReason": "Routine conversational response supported, not a measured top chat preference.",
+          "limitations": "Proxy benchmark does not directly measure the target task; tier is a subjective engineering assessment, not a measured accuracy guarantee.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://api-docs.deepseek.com/quick_start/pricing/"
+          ],
+          "benchmarkOrDocumentation": "Structured outputs",
+          "evidence": "Current model offers structured output or JSON support.",
+          "placementReason": "Good extraction candidate with validation; no comparative classification score.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Unverified",
+          "evidenceType": "insufficient_task_specific_evidence",
+          "sourceUrls": [
+            "https://api-docs.deepseek.com/updates/"
+          ],
+          "benchmarkOrDocumentation": "December Flash update",
+          "evidence": "Update documents agentic capabilities, not summary faithfulness.",
+          "placementReason": "Insufficient task-specific evidence.",
+          "limitations": "No sufficiently specific validation for this placement; do not silently map Unverified to Basic.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://api-docs.deepseek.com/updates/"
+          ],
+          "benchmarkOrDocumentation": "Terminal Bench 4.1",
+          "evidence": "61.1 in Dec 14 release; SWE-sweep 13.1.",
+          "placementReason": "Strong open-model coding but not independently frontier overall.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy. Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://api-docs.deepseek.com/quick_start/pricing/"
+          ],
+          "benchmarkOrDocumentation": "Long context and tools",
+          "evidence": "1M context; parallel tool use; text output.",
+          "placementReason": "Good RAG candidate for evidence-grounded answers, no citation test.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness. Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://api-docs.deepseek.com/updates/"
+          ],
+          "benchmarkOrDocumentation": "OSWorld V2.1 / Terminal Bench 4.1",
+          "evidence": "83.3 offline subset; 61.1 Terminal Bench.",
+          "placementReason": "Strong multi-step ability with harness; provider reports gap to leading proprietary models.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "groq:openai/gpt-oss-120b",
+      "providerId": "groq",
+      "providerName": "Groq",
+      "modelId": "openai/gpt-oss-120b",
+      "displayName": "GPT OSS 120B",
+      "category": "flagship",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://openai.com/index/introducing-gpt-oss/"
+          ],
+          "benchmarkOrDocumentation": "Open-weight general reasoning",
+          "evidence": "Near-parity with o4-mini (120B) or o3-mini (20B) on common reasoning evaluations.",
+          "placementReason": "Useful everyday text chat despite age; direct modern preference not verified.",
+          "limitations": "Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://huggingface.co/Qwen/Qwen3.5-9B?local-app=sglang"
+          ],
+          "benchmarkOrDocumentation": "IFEval",
+          "evidence": "88.9% in Qwen creator comparison.",
+          "placementReason": "Strong instruction compliance proxy for extraction; semantic accuracy needs tests.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Unverified",
+          "evidenceType": "insufficient_task_specific_evidence",
+          "sourceUrls": [
+            "https://console.groq.com/docs/model/openai/gpt-oss-120b"
+          ],
+          "benchmarkOrDocumentation": "Context and text generation",
+          "evidence": "Model can produce text over long context but no direct summary evaluation found.",
+          "placementReason": "Do not infer summary faithfulness.",
+          "limitations": "No sufficiently specific validation for this placement; do not silently map Unverified to Basic.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://huggingface.co/Qwen/Qwen3.5-9B?local-app=sglang"
+          ],
+          "benchmarkOrDocumentation": "LiveCodeBench v6",
+          "evidence": "82.7% in published Qwen model-card comparison.",
+          "placementReason": "Solid coding ability; benchmark is not a modern full-repository test.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://huggingface.co/Qwen/Qwen3.5-9B?local-app=sglang"
+          ],
+          "benchmarkOrDocumentation": "AA-LCR",
+          "evidence": "50.7% in Qwen model-card comparison.",
+          "placementReason": "Context reasoning supports bounded QA; lower 20B result warrants Basic.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Basic",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/comparisons/gemini-3-pro-low-vs-gpt-oss-120b"
+          ],
+          "benchmarkOrDocumentation": "AutomationBench-AA",
+          "evidence": "0% in older independent comparison snapshot.",
+          "placementReason": "Tool capability exists, but poor benchmark suggests supervised simple steps rather than autonomous complex work.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "groq:qwen/qwen3.8-27b",
+      "providerId": "groq",
+      "providerName": "Groq",
+      "modelId": "qwen/qwen3.8-27b",
+      "displayName": "Qwen/Qwen3.8-27B",
+      "category": "mid-tier",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://console.groq.com/docs/model/qwen/qwen3.8-27b"
+          ],
+          "benchmarkOrDocumentation": "Instruct mode",
+          "evidence": "Provider describes instruct mode for general dialogue.",
+          "placementReason": "Suitable for routine chat; preview not approved for production.",
+          "limitations": "Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://console.groq.com/docs/model/qwen/qwen3.8-27b"
+          ],
+          "benchmarkOrDocumentation": "IFBench",
+          "evidence": "79.5% provider-reported.",
+          "placementReason": "Strong instruction following proxy; validate classification/extraction.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Unverified",
+          "evidenceType": "insufficient_task_specific_evidence",
+          "sourceUrls": [
+            "https://console.groq.com/docs/model/qwen/qwen3.8-27b"
+          ],
+          "benchmarkOrDocumentation": "Model overview",
+          "evidence": "Multimodal and long context support; no summary-specific evaluation.",
+          "placementReason": "No direct evidence of accurate summaries.",
+          "limitations": "No sufficiently specific validation for this placement; do not silently map Unverified to Basic.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://console.groq.com/docs/model/qwen/qwen3.8-27b"
+          ],
+          "benchmarkOrDocumentation": "LiveCodeBench v6 / SWE-bench Pro",
+          "evidence": "90.3% / 61.7% reported by host.",
+          "placementReason": "High code capability; older benchmarks and preview deployment warrant conservative Standard.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://console.groq.com/docs/model/qwen/qwen3.8-27b"
+          ],
+          "benchmarkOrDocumentation": "GPQA Diamond",
+          "evidence": "89.2% provider-reported.",
+          "placementReason": "Strong reasoning proxy for QA; not grounded RAG accuracy.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://console.groq.com/docs/model/qwen/qwen3.8-27b"
+          ],
+          "benchmarkOrDocumentation": "Terminal-Bench 2.1",
+          "evidence": "73.0% provider-reported.",
+          "placementReason": "Strong agent capability, but preview, old harness and no current direct comparison.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "groq:openai/gpt-oss-20b",
+      "providerId": "groq",
+      "providerName": "Groq",
+      "modelId": "openai/gpt-oss-20b",
+      "displayName": "GPT OSS 20B",
+      "category": "smallest",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://openai.com/index/introducing-gpt-oss/"
+          ],
+          "benchmarkOrDocumentation": "Open-weight general reasoning",
+          "evidence": "Near-parity with o4-mini (120B) or o3-mini (20B) on common reasoning evaluations.",
+          "placementReason": "Useful everyday text chat despite age; direct modern preference not verified.",
+          "limitations": "Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://huggingface.co/Qwen/Qwen3.5-9B?local-app=sglang"
+          ],
+          "benchmarkOrDocumentation": "IFEval",
+          "evidence": "88.2% in Qwen creator comparison.",
+          "placementReason": "Strong instruction compliance proxy for extraction; semantic accuracy needs tests.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Unverified",
+          "evidenceType": "insufficient_task_specific_evidence",
+          "sourceUrls": [
+            "https://console.groq.com/docs/model/openai/gpt-oss-20b"
+          ],
+          "benchmarkOrDocumentation": "Context and text generation",
+          "evidence": "Model can produce text over long context but no direct summary evaluation found.",
+          "placementReason": "Do not infer summary faithfulness.",
+          "limitations": "No sufficiently specific validation for this placement; do not silently map Unverified to Basic.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://huggingface.co/Qwen/Qwen3.5-9B?local-app=sglang"
+          ],
+          "benchmarkOrDocumentation": "LiveCodeBench v6",
+          "evidence": "74.6% in published Qwen model-card comparison.",
+          "placementReason": "Solid coding ability; benchmark is not a modern full-repository test.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Basic",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://huggingface.co/Qwen/Qwen3.5-9B?local-app=sglang"
+          ],
+          "benchmarkOrDocumentation": "AA-LCR",
+          "evidence": "30.7% in Qwen model-card comparison.",
+          "placementReason": "Context reasoning supports bounded QA; lower 20B result warrants Basic.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Basic",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/comparisons/gpt-oss-20b-vs-claude-35-sonnet"
+          ],
+          "benchmarkOrDocumentation": "AutomationBench-AA",
+          "evidence": "0% in older independent comparison snapshot.",
+          "placementReason": "Tool capability exists, but poor benchmark suggests supervised simple steps rather than autonomous complex work.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "groq:llama-3.1-8b-instant",
+      "providerId": "groq",
+      "providerName": "Groq",
+      "modelId": "llama-3.1-8b-instant",
+      "displayName": "Llama 3.1 8B",
+      "category": "smallest",
+      "tasks": {
+        "chat": {
+          "tier": "Basic",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://console.groq.com/docs/model/llama-3.1-8b-instant"
+          ],
+          "benchmarkOrDocumentation": "Conversational interfaces",
+          "evidence": "Host lists conversational applications.",
+          "placementReason": "Basic low-latency chat; older small model and enterprise-only today.",
+          "limitations": "Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct?inference_provider=all"
+          ],
+          "benchmarkOrDocumentation": "IFEval",
+          "evidence": "80.4% for instruction-tuned Llama 3.1 8B.",
+          "placementReason": "Supports instruction compliance for simple extraction; test semantic labels.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Unverified",
+          "evidenceType": "insufficient_task_specific_evidence",
+          "sourceUrls": [
+            "https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct?inference_provider=all"
+          ],
+          "benchmarkOrDocumentation": "Model card",
+          "evidence": "No direct summary quality result recovered.",
+          "placementReason": "Insufficient task evidence.",
+          "limitations": "No sufficiently specific validation for this placement; do not silently map Unverified to Basic.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Basic",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct?inference_provider=all"
+          ],
+          "benchmarkOrDocumentation": "HumanEval",
+          "evidence": "72.6% pass@1 zero-shot.",
+          "placementReason": "Capable short code snippets, not evidence of repository-level coding.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Basic",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct?inference_provider=all"
+          ],
+          "benchmarkOrDocumentation": "MMLU",
+          "evidence": "69.4% for instructed 8B in 5-shot test.",
+          "placementReason": "Basic factual QA; does not verify long-context grounding.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Basic",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://console.groq.com/docs/model/llama-3.1-8b-instant"
+          ],
+          "benchmarkOrDocumentation": "Native function calling",
+          "evidence": "Host supports native calls and JSON mode.",
+          "placementReason": "Basic single or supervised calls only; multi-step benchmark absent.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "together:moonshotai/Kimi-K3.1-Pro",
+      "providerId": "together",
+      "providerName": "Together AI",
+      "modelId": "moonshotai/Kimi-K3.1-Pro",
+      "displayName": "Kimi K3.1 Pro",
+      "category": "flagship",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://www.together.ai/models/kimi-k3-1-pro"
+          ],
+          "benchmarkOrDocumentation": "General reasoning/chat API",
+          "evidence": "Hosted multimodal reasoning and text generation model.",
+          "placementReason": "Strong general model; no exact contemporary chat ranking verified.",
+          "limitations": "Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://docs.together.ai/docs/serverless/models"
+          ],
+          "benchmarkOrDocumentation": "Structured outputs",
+          "evidence": "Catalog confirms structured outputs.",
+          "placementReason": "Suitable for constrained extraction but no classification benchmark.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://www.together.ai/models/kimi-k3-1-pro"
+          ],
+          "benchmarkOrDocumentation": "Long financial documents",
+          "evidence": "Model page discusses long-document financial analysis.",
+          "placementReason": "Reasonable document synthesis; check all claims and summaries.",
+          "limitations": "Long-context/knowledge work is a proxy, not direct summarisation faithfulness; validate omissions and invented details. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/es/articles/artificial-analysis-intelligence-index-v5"
+          ],
+          "benchmarkOrDocumentation": "Terminal-Bench 4.0",
+          "evidence": "67% in v5 launch article; model positioned for full-project builds.",
+          "placementReason": "Leading open coding model but current broader frontier comparison not directly matched.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://www.together.ai/models/kimi-k3-1-pro"
+          ],
+          "benchmarkOrDocumentation": "Financial research",
+          "evidence": "Provider describes source-grounded financial research.",
+          "placementReason": "Relevant to retrieval-style QA with audit checks; no direct RAG benchmark.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/es/articles/artificial-analysis-intelligence-index-v5-1"
+          ],
+          "benchmarkOrDocumentation": "Intelligence Index v5.1",
+          "evidence": "43, leading open-weights model, 19 below overall leader.",
+          "placementReason": "Strong open-model agent proxy, below current overall Frontier group.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "together:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "providerId": "together",
+      "providerName": "Together AI",
+      "modelId": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "displayName": "DeepSeek V4.1 Flash 1214",
+      "category": "mid-tier",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://www.together.ai/models/deepseek-v4-1-flash-1214"
+          ],
+          "benchmarkOrDocumentation": "Current Flash API",
+          "evidence": "General non-thinking and reasoning text generation available.",
+          "placementReason": "Routine conversational response supported, not a measured top chat preference.",
+          "limitations": "Proxy benchmark does not directly measure the target task; tier is a subjective engineering assessment, not a measured accuracy guarantee.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://www.together.ai/models/deepseek-v4-1-flash-1214"
+          ],
+          "benchmarkOrDocumentation": "Structured outputs",
+          "evidence": "Current model offers structured output or JSON support.",
+          "placementReason": "Good extraction candidate with validation; no comparative classification score.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Unverified",
+          "evidenceType": "insufficient_task_specific_evidence",
+          "sourceUrls": [
+            "https://www.together.ai/models/deepseek-v4-1-flash-1214"
+          ],
+          "benchmarkOrDocumentation": "December Flash update",
+          "evidence": "Update documents agentic capabilities, not summary faithfulness.",
+          "placementReason": "Insufficient task-specific evidence.",
+          "limitations": "No sufficiently specific validation for this placement; do not silently map Unverified to Basic.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://www.together.ai/models/deepseek-v4-1-flash-1214"
+          ],
+          "benchmarkOrDocumentation": "Terminal Bench 4.1",
+          "evidence": "61.1 in Dec 14 release; SWE-sweep 13.1.",
+          "placementReason": "Strong open-model coding but not independently frontier overall.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://www.together.ai/models/deepseek-v4-1-flash-1214"
+          ],
+          "benchmarkOrDocumentation": "Long context and tools",
+          "evidence": "1M context; parallel tool use; text output.",
+          "placementReason": "Good RAG candidate for evidence-grounded answers, no citation test.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://www.together.ai/models/deepseek-v4-1-flash-1214"
+          ],
+          "benchmarkOrDocumentation": "OSWorld V2.1 / Terminal Bench 4.1",
+          "evidence": "83.3 offline subset; 61.1 Terminal Bench.",
+          "placementReason": "Strong multi-step ability with harness; provider reports gap to leading proprietary models.",
+          "limitations": "Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    },
+    {
+      "key": "together:Qwen/Qwen3.5-9B",
+      "providerId": "together",
+      "providerName": "Together AI",
+      "modelId": "Qwen/Qwen3.5-9B",
+      "displayName": "Qwen3.5 9B",
+      "category": "smallest",
+      "tasks": {
+        "chat": {
+          "tier": "Standard",
+          "evidenceType": "official_documentation_and_engineering_judgment",
+          "sourceUrls": [
+            "https://www.together.ai/models/qwen3-5-9b"
+          ],
+          "benchmarkOrDocumentation": "Serverless chat/vision",
+          "evidence": "Hosted lightweight general assistant.",
+          "placementReason": "Routine chat; direct preference ranking not verified.",
+          "limitations": "Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "classification_extraction": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://huggingface.co/Qwen/Qwen3.5-9B?local-app=sglang"
+          ],
+          "benchmarkOrDocumentation": "IFEval",
+          "evidence": "91.5% in model card comparison.",
+          "placementReason": "Instruction following is strong for a small model; promising structured extraction.",
+          "limitations": "Structured output support is a format guarantee or capability, not semantic field accuracy; validate schemas and labels. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "summarisation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://huggingface.co/Qwen/Qwen3.5-9B?local-app=sglang"
+          ],
+          "benchmarkOrDocumentation": "LongBench v2",
+          "evidence": "55.2% and AA-LCR 63.0% in creator comparison.",
+          "placementReason": "Good contextual synthesis proxy, no direct summary accuracy.",
+          "limitations": "Long-context/knowledge work is a proxy, not direct summarisation faithfulness; validate omissions and invented details. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "code_generation": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://huggingface.co/Qwen/Qwen3.5-9B?local-app=sglang"
+          ],
+          "benchmarkOrDocumentation": "LiveCodeBench v6",
+          "evidence": "65.6% in model card comparison.",
+          "placementReason": "Useful bounded coding; not modern repository frontier.",
+          "limitations": "Agentic repository or coding benchmark proxy; harness, effort and benchmark version matter; not project-specific code accuracy. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "rag_qa": {
+          "tier": "Standard",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://huggingface.co/Qwen/Qwen3.5-9B?local-app=sglang"
+          ],
+          "benchmarkOrDocumentation": "AA-LCR and MMLU-Pro",
+          "evidence": "63.0% and 82.5% in creator comparison.",
+          "placementReason": "Solid reasoning over context; actual grounded QA depends on retrieval and hosting.",
+          "limitations": "Context or general QA evidence does not measure retrieval quality, citation accuracy or grounded answer faithfulness. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        },
+        "agentic_multi_step": {
+          "tier": "Basic",
+          "evidenceType": "benchmark",
+          "sourceUrls": [
+            "https://artificialanalysis.ai/models/comparisons/kimi-k2-6-vs-qwen3-5-9b"
+          ],
+          "benchmarkOrDocumentation": "AutomationBench-AA",
+          "evidence": "1% in independent comparison snapshot.",
+          "placementReason": "Recommend simple supervised steps rather than long-horizon autonomous work.",
+          "limitations": "Benchmark is harness-specific and task-specific; tool reliability, permissions, and latency affect actual results. Creator/reported benchmark, not independently re-run on the hosting provider; quantization, prompts, effort and harness may change results.",
+          "verifiedAt": "2026-12-21"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,3865 @@
+{
+  "schemaVersion": "1.0.0",
+  "asOf": "2026-12-21",
+  "verifiedAt": "2026-12-21",
+  "currency": "USD",
+  "tokensPerRateUnit": 1000000,
+  "scope": "Public direct and serverless paid text generation, standard and batch. Global default unless conditional pricing band says otherwise.",
+  "statusDefinitions": {
+    "supported": "Verified available and price documented or exactly derived from an official rule.",
+    "unsupported": "Official documentation explicitly excludes or disallows the feature.",
+    "unknown": "Unverified or unpublished; numeric price is null.",
+    "not_applicable": "Separate fee or feature is not applicable; do not treat null as a free token rate."
+  },
+  "modelCount": 21,
+  "providerCount": 7,
+  "models": [
+    {
+      "key": "openai:gpt-6.3-astra",
+      "providerId": "openai",
+      "providerName": "OpenAI",
+      "developer": "OpenAI",
+      "displayName": "GPT-6.3 Astra",
+      "modelId": "gpt-6.3-astra",
+      "category": "flagship",
+      "categoryRationale": "Official lead model for difficult reasoning and software tasks.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 1050000,
+      "maxOutputTokens": 128000,
+      "minimumCacheablePrefixTokens": 1024,
+      "specificationNotes": "Exact model cards: 1,050,000 context, 128,000 output. Astra and Sol max input 922,000; output includes reasoning tokens.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Matching token prefix; automatic caching by default. Writes replace the ordinary input rate, not an extra additive charge. 30-minute default, 12-hour minimum lifetime for supported Responses requests. For GPT-6.2+ top-level instructions are not cacheable; put reusable instructions into the first developer input message."
+        },
+        "cacheWrite": {
+          "status": "supported",
+          "conditions": "Matching token prefix; automatic caching by default. Writes replace the ordinary input rate, not an extra additive charge. 30-minute default, 12-hour minimum lifetime for supported Responses requests. For GPT-6.2+ top-level instructions are not cacheable; put reusable instructions into the first developer input message."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Batch JSONL async, 24-hour window, separate queued-token limits. Published batch table includes reads and both write TTLs. Astra and Sol do not support Flex; Luna does."
+        },
+        "cacheAndBatch": {
+          "status": "supported",
+          "conditions": "Batch JSONL async, 24-hour window, separate queued-token limits. Published batch table includes reads and both write TTLs. Astra and Sol do not support Flex; Luna does."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "short",
+          "condition": {
+            "kind": "input_tokens",
+            "operator": "lte",
+            "thresholdTokens": 272000,
+            "includesCachedAndWrites": true,
+            "appliesTo": "entire_request"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 8,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 40,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.4,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 30,
+                "rate": {
+                  "value": 10,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 720,
+                "rate": {
+                  "value": 20,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 4,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 20,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.2,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 30,
+                "rate": {
+                  "value": 5,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 720,
+                "rate": {
+                  "value": 10,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        },
+        {
+          "bandId": "long",
+          "condition": {
+            "kind": "input_tokens",
+            "operator": "gt",
+            "thresholdTokens": 272000,
+            "includesCachedAndWrites": true,
+            "appliesTo": "entire_request"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 16,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 60,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.8,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 30,
+                "rate": {
+                  "value": 20,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 720,
+                "rate": {
+                  "value": 40,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 8,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 30,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.4,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 30,
+                "rate": {
+                  "value": 10,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 720,
+                "rate": {
+                  "value": 20,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": 272000,
+        "thresholdOperator": "gt",
+        "appliesTo": "entire_request",
+        "timeDependent": false,
+        "otherServiceTiers": {
+          "fastMultiplier": 2,
+          "flexMultiplier": null,
+          "background2hMultiplier": 0.7,
+          "background8hMultiplier": 0.6,
+          "ultrafastMultiplier": null
+        },
+        "regionalProcessingPremium": 0.1,
+        "fedrampPremium": 0.1,
+        "privateInferencePremium": 0.4,
+        "notes": "These extra service modes are outside standard/batch bands. Background eligibility applies; FedRAMP and regional stacking differs (Astra combined +10%). Private inference alpha."
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "Scope-specific published dates recorded below; no single rate-wide effective date established.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://developers.openai.com/api/docs/pricing",
+      "modelDocumentationUrl": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+      "cachingSourceUrl": "https://developers.openai.com/api/docs/guides/prompt-caching",
+      "batchSourceUrl": "https://developers.openai.com/api/docs/guides/batch",
+      "additionalSourceUrls": [],
+      "verifiedAt": "2026-12-21",
+      "notes": "Default global text token rates. Tool charges excluded.",
+      "pricingEffectiveDates": [
+        {
+          "date": "2026-12-11",
+          "scope": "Launch standard short-context input, output and cache read rates",
+          "sourceUrl": "https://openai.com/index/introducing-gpt-6-3-astra/"
+        }
+      ],
+      "contextWindowPrecision": "published_numeric",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "supported",
+      "minimumCacheablePrefixExplanation": "Published prefix minimum or block size, subject to cache matching rules."
+    },
+    {
+      "key": "openai:gpt-6.2-sol",
+      "providerId": "openai",
+      "providerName": "OpenAI",
+      "developer": "OpenAI",
+      "displayName": "GPT-6.2 Sol",
+      "modelId": "gpt-6.2-sol",
+      "category": "mid-tier",
+      "categoryRationale": "Official everyday model balancing quality and expense.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 1050000,
+      "maxOutputTokens": 128000,
+      "minimumCacheablePrefixTokens": 1024,
+      "specificationNotes": "Exact model cards: 1,050,000 context, 128,000 output. Astra and Sol max input 922,000; output includes reasoning tokens.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Matching token prefix; automatic caching by default. Writes replace the ordinary input rate, not an extra additive charge. 30-minute default, 12-hour minimum lifetime for supported Responses requests. For GPT-6.2+ top-level instructions are not cacheable; put reusable instructions into the first developer input message."
+        },
+        "cacheWrite": {
+          "status": "supported",
+          "conditions": "Matching token prefix; automatic caching by default. Writes replace the ordinary input rate, not an extra additive charge. 30-minute default, 12-hour minimum lifetime for supported Responses requests. For GPT-6.2+ top-level instructions are not cacheable; put reusable instructions into the first developer input message."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Batch JSONL async, 24-hour window, separate queued-token limits. Published batch table includes reads and both write TTLs. Astra and Sol do not support Flex; Luna does."
+        },
+        "cacheAndBatch": {
+          "status": "supported",
+          "conditions": "Batch JSONL async, 24-hour window, separate queued-token limits. Published batch table includes reads and both write TTLs. Astra and Sol do not support Flex; Luna does."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "short",
+          "condition": {
+            "kind": "input_tokens",
+            "operator": "lte",
+            "thresholdTokens": 272000,
+            "includesCachedAndWrites": true,
+            "appliesTo": "entire_request"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 2,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 10,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.1,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 30,
+                "rate": {
+                  "value": 2.5,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 720,
+                "rate": {
+                  "value": 5,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 1,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 5,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.05,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 30,
+                "rate": {
+                  "value": 1.25,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 720,
+                "rate": {
+                  "value": 2.5,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        },
+        {
+          "bandId": "long",
+          "condition": {
+            "kind": "input_tokens",
+            "operator": "gt",
+            "thresholdTokens": 272000,
+            "includesCachedAndWrites": true,
+            "appliesTo": "entire_request"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 4,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 15,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.2,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 30,
+                "rate": {
+                  "value": 5,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 720,
+                "rate": {
+                  "value": 10,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 2,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 7.5,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.1,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 30,
+                "rate": {
+                  "value": 2.5,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 720,
+                "rate": {
+                  "value": 5,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": 272000,
+        "thresholdOperator": "gt",
+        "appliesTo": "entire_request",
+        "timeDependent": false,
+        "otherServiceTiers": {
+          "fastMultiplier": 2,
+          "flexMultiplier": null,
+          "background2hMultiplier": 0.7,
+          "background8hMultiplier": 0.6,
+          "ultrafastMultiplier": 3
+        },
+        "regionalProcessingPremium": 0.1,
+        "fedrampPremium": 0.1,
+        "privateInferencePremium": 0.4,
+        "notes": "These extra service modes are outside standard/batch bands. Background eligibility applies; FedRAMP and regional stacking differs (Astra combined +10%). Private inference alpha."
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "Scope-specific published dates recorded below; no single rate-wide effective date established.",
+      "announcedChanges": [
+        {
+          "effectiveFrom": "2027-03-01",
+          "timezone": "America/Los_Angeles",
+          "scope": "ultrafast_only",
+          "multiplier": 6,
+          "currentMultiplier": 3,
+          "applyToCurrentPrices": false,
+          "sourceUrl": "https://developers.openai.com/api/docs/pricing"
+        }
+      ],
+      "pricingSourceUrl": "https://developers.openai.com/api/docs/pricing",
+      "modelDocumentationUrl": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+      "cachingSourceUrl": "https://developers.openai.com/api/docs/guides/prompt-caching",
+      "batchSourceUrl": "https://developers.openai.com/api/docs/guides/batch",
+      "additionalSourceUrls": [],
+      "verifiedAt": "2026-12-21",
+      "notes": "Default global text token rates. Tool charges excluded.",
+      "pricingEffectiveDates": [
+        {
+          "date": "2026-11-17",
+          "scope": "API model release date; individual current rate start dates not all separately established",
+          "sourceUrl": "https://developers.openai.com/api/docs/changelog"
+        }
+      ],
+      "contextWindowPrecision": "published_numeric",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "supported",
+      "minimumCacheablePrefixExplanation": "Published prefix minimum or block size, subject to cache matching rules."
+    },
+    {
+      "key": "openai:gpt-6-luna",
+      "providerId": "openai",
+      "providerName": "OpenAI",
+      "developer": "OpenAI",
+      "displayName": "GPT-6 Luna",
+      "modelId": "gpt-6-luna",
+      "category": "smallest",
+      "categoryRationale": "Provider recommends Luna for focused, high-volume low-cost work.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 1050000,
+      "maxOutputTokens": 128000,
+      "minimumCacheablePrefixTokens": 1024,
+      "specificationNotes": "Exact model cards: 1,050,000 context, 128,000 output. Astra and Sol max input 922,000; output includes reasoning tokens.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Matching token prefix; automatic caching by default. Writes replace the ordinary input rate, not an extra additive charge. 30-minute default, 12-hour minimum lifetime for supported Responses requests. For GPT-6.2+ top-level instructions are not cacheable; put reusable instructions into the first developer input message."
+        },
+        "cacheWrite": {
+          "status": "supported",
+          "conditions": "Matching token prefix; automatic caching by default. Writes replace the ordinary input rate, not an extra additive charge. 30-minute default, 12-hour minimum lifetime for supported Responses requests. For GPT-6.2+ top-level instructions are not cacheable; put reusable instructions into the first developer input message."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Batch JSONL async, 24-hour window, separate queued-token limits. Published batch table includes reads and both write TTLs. Astra and Sol do not support Flex; Luna does."
+        },
+        "cacheAndBatch": {
+          "status": "supported",
+          "conditions": "Batch JSONL async, 24-hour window, separate queued-token limits. Published batch table includes reads and both write TTLs. Astra and Sol do not support Flex; Luna does."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "short",
+          "condition": {
+            "kind": "input_tokens",
+            "operator": "lte",
+            "thresholdTokens": 272000,
+            "includesCachedAndWrites": true,
+            "appliesTo": "entire_request"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.1,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 0.5,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.01,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 30,
+                "rate": {
+                  "value": 0.125,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 720,
+                "rate": {
+                  "value": 0.25,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 0.05,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 0.25,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.005,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 30,
+                "rate": {
+                  "value": 0.0625,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 720,
+                "rate": {
+                  "value": 0.125,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        },
+        {
+          "bandId": "long",
+          "condition": {
+            "kind": "input_tokens",
+            "operator": "gt",
+            "thresholdTokens": 272000,
+            "includesCachedAndWrites": true,
+            "appliesTo": "entire_request"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.2,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 0.75,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.02,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 30,
+                "rate": {
+                  "value": 0.25,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 720,
+                "rate": {
+                  "value": 0.5,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 0.1,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 0.375,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.01,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 30,
+                "rate": {
+                  "value": 0.125,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 720,
+                "rate": {
+                  "value": 0.25,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": 272000,
+        "thresholdOperator": "gt",
+        "appliesTo": "entire_request",
+        "timeDependent": false,
+        "otherServiceTiers": {
+          "fastMultiplier": 2,
+          "flexMultiplier": 0.5,
+          "background2hMultiplier": 0.7,
+          "background8hMultiplier": 0.6,
+          "ultrafastMultiplier": null
+        },
+        "regionalProcessingPremium": 0.1,
+        "fedrampPremium": 0.1,
+        "privateInferencePremium": 0.4,
+        "notes": "These extra service modes are outside standard/batch bands. Background eligibility applies; FedRAMP and regional stacking differs (Astra combined +10%). Private inference alpha."
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "Scope-specific published dates recorded below; no single rate-wide effective date established.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://developers.openai.com/api/docs/pricing",
+      "modelDocumentationUrl": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+      "cachingSourceUrl": "https://developers.openai.com/api/docs/guides/prompt-caching",
+      "batchSourceUrl": "https://developers.openai.com/api/docs/guides/batch",
+      "additionalSourceUrls": [],
+      "verifiedAt": "2026-12-21",
+      "notes": "Default global text token rates. Tool charges excluded.",
+      "pricingEffectiveDates": [
+        {
+          "date": "2026-09-22",
+          "scope": "Launch standard short-context input, output and cache read rates",
+          "sourceUrl": "https://developers.openai.com/api/docs/changelog"
+        },
+        {
+          "date": "2026-10-20",
+          "scope": "12-hour caching feature introduction; not a model-wide price date",
+          "sourceUrl": "https://developers.openai.com/api/docs/changelog"
+        }
+      ],
+      "contextWindowPrecision": "published_numeric",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "supported",
+      "minimumCacheablePrefixExplanation": "Published prefix minimum or block size, subject to cache matching rules."
+    },
+    {
+      "key": "anthropic:claude-fable-5-2",
+      "providerId": "anthropic",
+      "providerName": "Anthropic",
+      "developer": "Anthropic",
+      "displayName": "Claude Fable 5.2",
+      "modelId": "claude-fable-5-2",
+      "category": "flagship",
+      "categoryRationale": "Highest general-access Claude positioned for demanding reasoning and lengthy agents.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 1000000,
+      "maxOutputTokens": 128000,
+      "minimumCacheablePrefixTokens": 512,
+      "specificationNotes": "Source reports 1M and 128K (normalized decimal tokens). Verify account-level API Models response if limits matter.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Exact cached prefix with cache_control or automatic breakpoint. Write/refresh retention 5 or 60 minutes; minimum 512 tokens. Up to four explicit breakpoints; read lookup limited to 20 preceding blocks. Input, write and read categories are charged separately, not twice."
+        },
+        "cacheWrite": {
+          "status": "supported",
+          "conditions": "Exact cached prefix with cache_control or automatic breakpoint. Write/refresh retention 5 or 60 minutes; minimum 512 tokens. Up to four explicit breakpoints; read lookup limited to 20 preceding blocks. Input, write and read categories are charged separately, not twice."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Message Batches are asynchronous; cache and batch discounts explicitly stack; cache hits best-effort. Match cache_control blocks across requests; longer TTL can help."
+        },
+        "cacheAndBatch": {
+          "status": "supported",
+          "conditions": "Message Batches are asynchronous; cache and batch discounts explicitly stack; cache hits best-effort. Match cache_control blocks across requests; longer TTL can help."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 8,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 40,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.2,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 5,
+                "rate": {
+                  "value": 10,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 60,
+                "rate": {
+                  "value": 16,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 4.0,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 20.0,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.1,
+              "status": "supported",
+              "explanation": "Published Standard rate multiplied by documented batch factor 0.5; cache discounts stack.",
+              "origin": "derived_from_official_rule"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 5,
+                "rate": {
+                  "value": 5.0,
+                  "status": "supported",
+                  "explanation": "Published Standard rate multiplied by documented batch factor 0.5; cache discounts stack.",
+                  "origin": "derived_from_official_rule"
+                }
+              },
+              {
+                "ttlMinutes": 60,
+                "rate": {
+                  "value": 8.0,
+                  "status": "supported",
+                  "explanation": "Published Standard rate multiplied by documented batch factor 0.5; cache discounts stack.",
+                  "origin": "derived_from_official_rule"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "thresholdOperator": null,
+        "appliesTo": null,
+        "timeDependent": false,
+        "regionalUSOnlyMultiplier": 1.1
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "Scope-specific published dates recorded below; no single rate-wide effective date established.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "modelDocumentationUrl": "https://platform.claude.com/docs/en/models/overview",
+      "cachingSourceUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+      "batchSourceUrl": "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
+      "additionalSourceUrls": [
+        "https://platform.claude.com/docs/en/models/overview"
+      ],
+      "verifiedAt": "2026-12-21",
+      "notes": "Opus 5.5 is also current. Fable selected above Opus as highest-capability general model, Sonnet as balance; Mythos restricted, omitted. No future prices applied.",
+      "pricingEffectiveDates": [
+        {
+          "date": "2026-11-09",
+          "scope": "Standard launch input and output rates",
+          "sourceUrl": "https://www.anthropic.com/claude-fable-and-mythos-5-2"
+        }
+      ],
+      "contextWindowPrecision": "decimal_normalized_from_shorthand",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "supported",
+      "minimumCacheablePrefixExplanation": "Published prefix minimum or block size, subject to cache matching rules."
+    },
+    {
+      "key": "anthropic:claude-sonnet-5-5",
+      "providerId": "anthropic",
+      "providerName": "Anthropic",
+      "developer": "Anthropic",
+      "displayName": "Claude Sonnet 5.5",
+      "modelId": "claude-sonnet-5-5",
+      "category": "mid-tier",
+      "categoryRationale": "Balanced Claude line; everyday work and coding.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 1000000,
+      "maxOutputTokens": 128000,
+      "minimumCacheablePrefixTokens": 512,
+      "specificationNotes": "Source reports 1M and 128K (normalized decimal tokens). Verify account-level API Models response if limits matter.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Exact cached prefix with cache_control or automatic breakpoint. Write/refresh retention 5 or 60 minutes; minimum 512 tokens. Up to four explicit breakpoints; read lookup limited to 20 preceding blocks. Input, write and read categories are charged separately, not twice."
+        },
+        "cacheWrite": {
+          "status": "supported",
+          "conditions": "Exact cached prefix with cache_control or automatic breakpoint. Write/refresh retention 5 or 60 minutes; minimum 512 tokens. Up to four explicit breakpoints; read lookup limited to 20 preceding blocks. Input, write and read categories are charged separately, not twice."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Message Batches are asynchronous; cache and batch discounts explicitly stack; cache hits best-effort. Match cache_control blocks across requests; longer TTL can help."
+        },
+        "cacheAndBatch": {
+          "status": "supported",
+          "conditions": "Message Batches are asynchronous; cache and batch discounts explicitly stack; cache hits best-effort. Match cache_control blocks across requests; longer TTL can help."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 2,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 10,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.1,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 5,
+                "rate": {
+                  "value": 2.5,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 60,
+                "rate": {
+                  "value": 4,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 1.0,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 5.0,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.05,
+              "status": "supported",
+              "explanation": "Published Standard rate multiplied by documented batch factor 0.5; cache discounts stack.",
+              "origin": "derived_from_official_rule"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 5,
+                "rate": {
+                  "value": 1.25,
+                  "status": "supported",
+                  "explanation": "Published Standard rate multiplied by documented batch factor 0.5; cache discounts stack.",
+                  "origin": "derived_from_official_rule"
+                }
+              },
+              {
+                "ttlMinutes": 60,
+                "rate": {
+                  "value": 2.0,
+                  "status": "supported",
+                  "explanation": "Published Standard rate multiplied by documented batch factor 0.5; cache discounts stack.",
+                  "origin": "derived_from_official_rule"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "thresholdOperator": null,
+        "appliesTo": null,
+        "timeDependent": false,
+        "regionalUSOnlyMultiplier": 1.1
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "Scope-specific published dates recorded below; no single rate-wide effective date established.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "modelDocumentationUrl": "https://platform.claude.com/docs/en/models/overview",
+      "cachingSourceUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+      "batchSourceUrl": "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
+      "additionalSourceUrls": [
+        "https://platform.claude.com/docs/en/models/overview"
+      ],
+      "verifiedAt": "2026-12-21",
+      "notes": "Opus 5.5 is also current. Fable selected above Opus as highest-capability general model, Sonnet as balance; Mythos restricted, omitted. No future prices applied.",
+      "pricingEffectiveDates": [
+        {
+          "date": "2026-10-07",
+          "scope": "Cache read rate changed from $0.20 to $0.10 per million",
+          "sourceUrl": "https://www.anthropic.com/claude-haiku-5-5"
+        }
+      ],
+      "contextWindowPrecision": "decimal_normalized_from_shorthand",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "supported",
+      "minimumCacheablePrefixExplanation": "Published prefix minimum or block size, subject to cache matching rules."
+    },
+    {
+      "key": "anthropic:claude-haiku-5-5",
+      "providerId": "anthropic",
+      "providerName": "Anthropic",
+      "developer": "Anthropic",
+      "displayName": "Claude Haiku 5.5",
+      "modelId": "claude-haiku-5-5",
+      "category": "smallest",
+      "categoryRationale": "Provider small model for rapid high-volume extraction and routing.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 1000000,
+      "maxOutputTokens": 128000,
+      "minimumCacheablePrefixTokens": 512,
+      "specificationNotes": "Source reports 1M and 128K (normalized decimal tokens). Verify account-level API Models response if limits matter.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Exact cached prefix with cache_control or automatic breakpoint. Write/refresh retention 5 or 60 minutes; minimum 512 tokens. Up to four explicit breakpoints; read lookup limited to 20 preceding blocks. Input, write and read categories are charged separately, not twice."
+        },
+        "cacheWrite": {
+          "status": "supported",
+          "conditions": "Exact cached prefix with cache_control or automatic breakpoint. Write/refresh retention 5 or 60 minutes; minimum 512 tokens. Up to four explicit breakpoints; read lookup limited to 20 preceding blocks. Input, write and read categories are charged separately, not twice."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Message Batches are asynchronous; cache and batch discounts explicitly stack; cache hits best-effort. Match cache_control blocks across requests; longer TTL can help."
+        },
+        "cacheAndBatch": {
+          "status": "supported",
+          "conditions": "Message Batches are asynchronous; cache and batch discounts explicitly stack; cache hits best-effort. Match cache_control blocks across requests; longer TTL can help."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "short",
+          "condition": {
+            "kind": "input_tokens",
+            "operator": "lte",
+            "thresholdTokens": 100000,
+            "includesCachedAndWrites": true,
+            "appliesTo": "entire_request"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.1,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 0.5,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.01,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 5,
+                "rate": {
+                  "value": 0.125,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 60,
+                "rate": {
+                  "value": 0.2,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 0.05,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 0.25,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.005,
+              "status": "supported",
+              "explanation": "Published Standard rate multiplied by documented batch factor 0.5; cache discounts stack.",
+              "origin": "derived_from_official_rule"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 5,
+                "rate": {
+                  "value": 0.0625,
+                  "status": "supported",
+                  "explanation": "Published Standard rate multiplied by documented batch factor 0.5; cache discounts stack.",
+                  "origin": "derived_from_official_rule"
+                }
+              },
+              {
+                "ttlMinutes": 60,
+                "rate": {
+                  "value": 0.1,
+                  "status": "supported",
+                  "explanation": "Published Standard rate multiplied by documented batch factor 0.5; cache discounts stack.",
+                  "origin": "derived_from_official_rule"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        },
+        {
+          "bandId": "long",
+          "condition": {
+            "kind": "input_tokens",
+            "operator": "gt",
+            "thresholdTokens": 100000,
+            "includesCachedAndWrites": true,
+            "appliesTo": "entire_request"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.5,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 2.5,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.05,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 5,
+                "rate": {
+                  "value": 0.625,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              },
+              {
+                "ttlMinutes": 60,
+                "rate": {
+                  "value": 1,
+                  "status": "supported",
+                  "explanation": "Published numeric value.",
+                  "origin": "published"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 0.25,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 1.25,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.025,
+              "status": "supported",
+              "explanation": "Published Standard rate multiplied by documented batch factor 0.5; cache discounts stack.",
+              "origin": "derived_from_official_rule"
+            },
+            "cacheWrite": [
+              {
+                "ttlMinutes": 5,
+                "rate": {
+                  "value": 0.3125,
+                  "status": "supported",
+                  "explanation": "Published Standard rate multiplied by documented batch factor 0.5; cache discounts stack.",
+                  "origin": "derived_from_official_rule"
+                }
+              },
+              {
+                "ttlMinutes": 60,
+                "rate": {
+                  "value": 0.5,
+                  "status": "supported",
+                  "explanation": "Published Standard rate multiplied by documented batch factor 0.5; cache discounts stack.",
+                  "origin": "derived_from_official_rule"
+                }
+              }
+            ],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": 100000,
+        "thresholdOperator": "gt",
+        "appliesTo": "entire_request",
+        "timeDependent": false,
+        "regionalUSOnlyMultiplier": 1.1
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "Scope-specific published dates recorded below; no single rate-wide effective date established.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "modelDocumentationUrl": "https://platform.claude.com/docs/en/models/overview",
+      "cachingSourceUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+      "batchSourceUrl": "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
+      "additionalSourceUrls": [
+        "https://platform.claude.com/docs/en/models/overview"
+      ],
+      "verifiedAt": "2026-12-21",
+      "notes": "Opus 5.5 is also current. Fable selected above Opus as highest-capability general model, Sonnet as balance; Mythos restricted, omitted. No future prices applied.",
+      "pricingEffectiveDates": [
+        {
+          "date": "2026-10-07",
+          "scope": "Launch standard short-context token rates",
+          "sourceUrl": "https://www.anthropic.com/claude-haiku-5-5"
+        }
+      ],
+      "contextWindowPrecision": "decimal_normalized_from_shorthand",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "supported",
+      "minimumCacheablePrefixExplanation": "Published prefix minimum or block size, subject to cache matching rules."
+    },
+    {
+      "key": "google:gemini-4-carbon",
+      "providerId": "google",
+      "providerName": "Google Gemini",
+      "developer": "Google Gemini",
+      "displayName": "Gemini Carbon",
+      "modelId": "gemini-4-carbon",
+      "category": "flagship",
+      "categoryRationale": "Official strongest reasoning model.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 1048576,
+      "maxOutputTokens": 1048576,
+      "minimumCacheablePrefixTokens": 4096,
+      "specificationNotes": "Unified 1,048,576 across input/output; synchronous default maximum output 65,536; long decode can use remaining unified context up to 1,048,576. Output pricing includes thinking.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Implicit only, 4096-token prefix minimum, 95% cache discount; RAM retention up to 24 hours best-effort, durable eviction storage up to 12 hours; no storage fee or current write surcharge."
+        },
+        "cacheWrite": {
+          "status": "not_applicable",
+          "conditions": "Implicit only, 4096-token prefix minimum, 95% cache discount; RAM retention up to 24 hours best-effort, durable eviction storage up to 12 hours; no storage fee or current write surcharge."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Batch API 50% of standard, asynchronous; input file or inline under 20 MB; official cached-input rate confirms combination. Batch excluded from Jan 12 write change."
+        },
+        "cacheAndBatch": {
+          "status": "supported",
+          "conditions": "Batch API 50% of standard, asynchronous; input file or inline under 20 MB; official cached-input rate confirms combination. Batch excluded from Jan 12 write change."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 4,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 20,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.2,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "Implicit caching only; no storage charge.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separately verified cache write charge in this mode. Implicit only, 4096-token prefix minimum, 95% cache discount; RAM retention up to 24 hours best-effort, durable eviction storage up to 12 hours; no storage fee or current write surcharge.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 2,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 10,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.1,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "Implicit caching only; no storage charge.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separately verified cache write charge in this mode. Implicit only, 4096-token prefix minimum, 95% cache discount; RAM retention up to 24 hours best-effort, durable eviction storage up to 12 hours; no storage fee or current write surcharge.",
+              "origin": null
+            }
+          },
+          "notes": "Separate write price is not charged for implicit caching as of verification; Flash-Lite explicit cache storage is separately charged."
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "timeDependent": false,
+        "defaultMaxOutputTokens": 65536,
+        "contextType": "unified",
+        "explicitCacheStorageUsdPerMillionTokenHour": null
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "Scope-specific published dates recorded below; no single rate-wide effective date established.",
+      "announcedChanges": [
+        {
+          "effectiveFrom": "2027-01-12",
+          "scope": "Gemini 4 non-batch implicit cache writes",
+          "writeRateMultiplier": 1.25,
+          "defaultMinimumTtlMinutes": 5,
+          "applyToCurrentPrices": false,
+          "batchExcluded": true,
+          "sourceUrl": "https://aistudio.google.com/docs/caching"
+        }
+      ],
+      "pricingSourceUrl": "https://aistudio.google.com/docs/models/gemini-4-carbon#pricing",
+      "modelDocumentationUrl": "https://aistudio.google.com/docs/models/gemini-4-carbon",
+      "cachingSourceUrl": "https://aistudio.google.com/docs/caching",
+      "batchSourceUrl": "https://aistudio.google.com/docs/batch-api",
+      "additionalSourceUrls": [
+        "https://aistudio.google.com/docs/choosing-a-model",
+        "https://aistudio.google.com/docs/deprecations"
+      ],
+      "verifiedAt": "2026-12-21",
+      "notes": "Gemini Developer API paid global text, not Vertex. Grounding and tool charges excluded.",
+      "pricingEffectiveDates": [
+        {
+          "date": "2026-12-01",
+          "scope": "Current standard input and output rates follow introductory period ending November 30; timezone not specified",
+          "sourceUrl": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-carbon-now-available/"
+        }
+      ],
+      "contextWindowPrecision": "published_numeric",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "supported",
+      "minimumCacheablePrefixExplanation": "Published prefix minimum or block size, subject to cache matching rules."
+    },
+    {
+      "key": "google:gemini-4-neon",
+      "providerId": "google",
+      "providerName": "Google Gemini",
+      "developer": "Google Gemini",
+      "displayName": "Gemini Neon",
+      "modelId": "gemini-4-neon",
+      "category": "mid-tier",
+      "categoryRationale": "Recommended for faster complex work; priced below Carbon.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 1048576,
+      "maxOutputTokens": 1048576,
+      "minimumCacheablePrefixTokens": 4096,
+      "specificationNotes": "Unified 1,048,576 across input/output; synchronous default maximum output 65,536; long decode can use remaining unified context up to 1,048,576. Output pricing includes thinking.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Implicit only, 4096-token prefix minimum, 95% cache discount; RAM retention up to 24 hours best-effort, durable eviction storage up to 12 hours; no storage fee or current write surcharge."
+        },
+        "cacheWrite": {
+          "status": "not_applicable",
+          "conditions": "Implicit only, 4096-token prefix minimum, 95% cache discount; RAM retention up to 24 hours best-effort, durable eviction storage up to 12 hours; no storage fee or current write surcharge."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Batch API 50% of standard, asynchronous; input file or inline under 20 MB; official cached-input rate confirms combination. Batch excluded from Jan 12 write change."
+        },
+        "cacheAndBatch": {
+          "status": "supported",
+          "conditions": "Batch API 50% of standard, asynchronous; input file or inline under 20 MB; official cached-input rate confirms combination. Batch excluded from Jan 12 write change."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 3,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 15,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.15,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "Implicit caching only; no storage charge.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separately verified cache write charge in this mode. Implicit only, 4096-token prefix minimum, 95% cache discount; RAM retention up to 24 hours best-effort, durable eviction storage up to 12 hours; no storage fee or current write surcharge.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 1.5,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 7.5,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.075,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "Implicit caching only; no storage charge.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separately verified cache write charge in this mode. Implicit only, 4096-token prefix minimum, 95% cache discount; RAM retention up to 24 hours best-effort, durable eviction storage up to 12 hours; no storage fee or current write surcharge.",
+              "origin": null
+            }
+          },
+          "notes": "Separate write price is not charged for implicit caching as of verification; Flash-Lite explicit cache storage is separately charged."
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "timeDependent": false,
+        "defaultMaxOutputTokens": 65536,
+        "contextType": "unified",
+        "explicitCacheStorageUsdPerMillionTokenHour": null
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "Scope-specific published dates recorded below; no single rate-wide effective date established.",
+      "announcedChanges": [
+        {
+          "effectiveFrom": "2027-01-12",
+          "scope": "Gemini 4 non-batch implicit cache writes",
+          "writeRateMultiplier": 1.25,
+          "defaultMinimumTtlMinutes": 5,
+          "applyToCurrentPrices": false,
+          "batchExcluded": true,
+          "sourceUrl": "https://aistudio.google.com/docs/caching"
+        }
+      ],
+      "pricingSourceUrl": "https://aistudio.google.com/docs/models/gemini-4-neon#pricing",
+      "modelDocumentationUrl": "https://aistudio.google.com/docs/models/gemini-4-neon",
+      "cachingSourceUrl": "https://aistudio.google.com/docs/caching",
+      "batchSourceUrl": "https://aistudio.google.com/docs/batch-api",
+      "additionalSourceUrls": [
+        "https://aistudio.google.com/docs/choosing-a-model",
+        "https://aistudio.google.com/docs/deprecations"
+      ],
+      "verifiedAt": "2026-12-21",
+      "notes": "Gemini Developer API paid global text, not Vertex. Grounding and tool charges excluded.",
+      "pricingEffectiveDates": [
+        {
+          "date": "2026-11-18",
+          "scope": "Launch standard input, output and cache-read rates",
+          "sourceUrl": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/"
+        }
+      ],
+      "contextWindowPrecision": "published_numeric",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "supported",
+      "minimumCacheablePrefixExplanation": "Published prefix minimum or block size, subject to cache matching rules."
+    },
+    {
+      "key": "google:gemini-3.5-flash-lite",
+      "providerId": "google",
+      "providerName": "Google Gemini",
+      "developer": "Google Gemini",
+      "displayName": "Gemini 3.5 Flash-Lite",
+      "modelId": "gemini-3.5-flash-lite",
+      "category": "smallest",
+      "categoryRationale": "Fastest and lowest-priced model in the current recommended general-purpose lineup.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 1048576,
+      "maxOutputTokens": 65536,
+      "minimumCacheablePrefixTokens": null,
+      "specificationNotes": "1,048,576 input limit and separately 65,536 output limit; not a unified window.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Implicit caching enabled by default; exact shared prefix; no storage fee for implicit cache, no separate current write surcharge. Explicit cache priced $1 per million tokens per hour; model-specific minimum not located in current implicit table."
+        },
+        "cacheWrite": {
+          "status": "not_applicable",
+          "conditions": "Implicit caching enabled by default; exact shared prefix; no storage fee for implicit cache, no separate current write surcharge. Explicit cache priced $1 per million tokens per hour; model-specific minimum not located in current implicit table."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Batch API 50% of standard, asynchronous; input file or inline under 20 MB; official cached-input rate confirms combination. Batch excluded from Jan 12 write change."
+        },
+        "cacheAndBatch": {
+          "status": "supported",
+          "conditions": "Batch API 50% of standard, asynchronous; input file or inline under 20 MB; official cached-input rate confirms combination. Batch excluded from Jan 12 write change."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.3,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 2.5,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.03,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": 1,
+              "status": "supported",
+              "explanation": "Explicit cache storage, USD per million tokens per hour; implicit cache has no storage charge.",
+              "origin": "published"
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separately verified cache write charge in this mode. Implicit caching enabled by default; exact shared prefix; no storage fee for implicit cache, no separate current write surcharge. Explicit cache priced $1 per million tokens per hour; model-specific minimum not located in current implicit table.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 0.15,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 1.25,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.015,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": 1,
+              "status": "supported",
+              "explanation": "Explicit cache storage, USD per million tokens per hour; implicit cache has no storage charge.",
+              "origin": "published"
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separately verified cache write charge in this mode. Implicit caching enabled by default; exact shared prefix; no storage fee for implicit cache, no separate current write surcharge. Explicit cache priced $1 per million tokens per hour; model-specific minimum not located in current implicit table.",
+              "origin": null
+            }
+          },
+          "notes": "Separate write price is not charged for implicit caching as of verification; Flash-Lite explicit cache storage is separately charged."
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "timeDependent": false,
+        "defaultMaxOutputTokens": 65536,
+        "contextType": "separate_input_output_limits",
+        "explicitCacheStorageUsdPerMillionTokenHour": 1
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "No single start date for every current rate was established; verified snapshot applies on 2026-12-21.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing",
+      "modelDocumentationUrl": "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite",
+      "cachingSourceUrl": "https://aistudio.google.com/docs/caching",
+      "batchSourceUrl": "https://aistudio.google.com/docs/batch-api",
+      "additionalSourceUrls": [
+        "https://aistudio.google.com/docs/choosing-a-model",
+        "https://aistudio.google.com/docs/deprecations"
+      ],
+      "verifiedAt": "2026-12-21",
+      "notes": "Gemini Developer API paid global text, not Vertex. Free quota may exist for Flash-Lite, not treated as base rate. 3.1 Flash-Lite remains available at lower rate but scheduled shutdown May 7 2027; 2.5 Flash-Lite requires prior usage. Gemini 4 Helium is another recommended intermediate model; Neon selected to cover more capable middle tier. Retired Argon not counted.",
+      "pricingEffectiveDates": [],
+      "contextWindowPrecision": "published_numeric",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "unknown",
+      "minimumCacheablePrefixExplanation": "No verified model-specific minimum."
+    },
+    {
+      "key": "mistral:mistral-large-4-0",
+      "providerId": "mistral",
+      "providerName": "Mistral",
+      "developer": "Mistral",
+      "displayName": "Mistral Large 4",
+      "modelId": "mistral-large-4-0",
+      "category": "flagship",
+      "categoryRationale": "GA high-capability Large line.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 1000000,
+      "maxOutputTokens": null,
+      "minimumCacheablePrefixTokens": 64,
+      "specificationNotes": "Context given as 1M or 256K in model card; normalized decimal notation. Separate max output limit is not published in retrieved model card; cannot substitute full context.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Use prompt_cache_key and identical prefix; blocks of 64 tokens; short prompts cannot hit. No published minimum for a model with unconfirmed cache support. No separate write price or TTL established."
+        },
+        "cacheWrite": {
+          "status": "unknown",
+          "conditions": "Use prompt_cache_key and identical prefix; blocks of 64 tokens; short prompts cannot hit. No published minimum for a model with unconfirmed cache support. No separate write price or TTL established."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Model card lists Batching. Guide states async 50% discount, uses JSONL, up to 1M requests in a large batch. Batch cached price is unverified."
+        },
+        "cacheAndBatch": {
+          "status": "unknown",
+          "conditions": "Model card lists Batching. Guide states async 50% discount, uses JSONL, up to 1M requests in a large batch. Batch cached price is unverified."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.7,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 2.1,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.07,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No model-specific storage price verified.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Use prompt_cache_key and identical prefix; blocks of 64 tokens; short prompts cannot hit. No published minimum for a model with unconfirmed cache support. No separate write price or TTL established.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 0.35,
+              "status": "supported",
+              "explanation": "Batch guide explicitly documents 50% discount; model card lists Batching.",
+              "origin": "derived_from_official_rule"
+            },
+            "output": {
+              "value": 1.05,
+              "status": "supported",
+              "explanation": "Batch guide explicitly documents 50% discount; model card lists Batching.",
+              "origin": "derived_from_official_rule"
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Batch plus cache stacking and model-specific batch read price not stated in retrieved docs.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No model-specific storage price verified.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Use prompt_cache_key and identical prefix; blocks of 64 tokens; short prompts cannot hit. No published minimum for a model with unconfirmed cache support. No separate write price or TTL established.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "timeDependent": false,
+        "regionalInferencePremium": 0.1,
+        "regionalEligibility": "Where supported"
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "No single start date for every current rate was established; verified snapshot applies on 2026-12-21.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://docs.mistral.ai/inference/pricing",
+      "modelDocumentationUrl": "https://docs.mistral.ai/models/mistral-large-4-0",
+      "cachingSourceUrl": "https://docs.mistral.ai/inference/conversations/advanced/prompt-caching",
+      "batchSourceUrl": "https://docs.mistral.ai/inference/batch-processing",
+      "additionalSourceUrls": [],
+      "verifiedAt": "2026-12-21",
+      "notes": "Mistral global USD standard; dedicated/custom rates excluded. Earlier Mistral Large 3 not chosen; Mistral 5 Flash and Nano public preview models excluded from GA selection.",
+      "pricingEffectiveDates": [],
+      "contextWindowPrecision": "decimal_normalized_from_shorthand",
+      "maxOutputStatus": "unknown",
+      "minimumCacheablePrefixStatus": "supported",
+      "minimumCacheablePrefixExplanation": "Published prefix minimum or block size, subject to cache matching rules."
+    },
+    {
+      "key": "mistral:mistral-small-4-0-26-03",
+      "providerId": "mistral",
+      "providerName": "Mistral",
+      "developer": "Mistral",
+      "displayName": "Mistral Small 4",
+      "modelId": "mistral-small-4-0-26-03",
+      "category": "mid-tier",
+      "categoryRationale": "GA general-purpose hybrid instruction, coding and reasoning line; Mistral 5 Flash currently preview.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 256000,
+      "maxOutputTokens": null,
+      "minimumCacheablePrefixTokens": null,
+      "specificationNotes": "Context given as 1M or 256K in model card; normalized decimal notation. Separate max output limit is not published in retrieved model card; cannot substitute full context.",
+      "features": {
+        "caching": {
+          "status": "unknown",
+          "conditions": "Use prompt_cache_key and identical prefix; blocks of 64 tokens; short prompts cannot hit. No published minimum for a model with unconfirmed cache support. No separate write price or TTL established."
+        },
+        "cacheWrite": {
+          "status": "unknown",
+          "conditions": "Use prompt_cache_key and identical prefix; blocks of 64 tokens; short prompts cannot hit. No published minimum for a model with unconfirmed cache support. No separate write price or TTL established."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Model card lists Batching. Guide states async 50% discount, uses JSONL, up to 1M requests in a large batch. Batch cached price is unverified."
+        },
+        "cacheAndBatch": {
+          "status": "unknown",
+          "conditions": "Model card lists Batching. Guide states async 50% discount, uses JSONL, up to 1M requests in a large batch. Batch cached price is unverified."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.15,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 0.6,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Pricing table has a dash; generic 10% caching guidance does not establish support or a numeric rate for this model.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No model-specific storage price verified.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Use prompt_cache_key and identical prefix; blocks of 64 tokens; short prompts cannot hit. No published minimum for a model with unconfirmed cache support. No separate write price or TTL established.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 0.075,
+              "status": "supported",
+              "explanation": "Batch guide explicitly documents 50% discount; model card lists Batching.",
+              "origin": "derived_from_official_rule"
+            },
+            "output": {
+              "value": 0.3,
+              "status": "supported",
+              "explanation": "Batch guide explicitly documents 50% discount; model card lists Batching.",
+              "origin": "derived_from_official_rule"
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Batch plus cache stacking and model-specific batch read price not stated in retrieved docs.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No model-specific storage price verified.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Use prompt_cache_key and identical prefix; blocks of 64 tokens; short prompts cannot hit. No published minimum for a model with unconfirmed cache support. No separate write price or TTL established.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "timeDependent": false,
+        "regionalInferencePremium": 0.1,
+        "regionalEligibility": "Where supported"
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "No single start date for every current rate was established; verified snapshot applies on 2026-12-21.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://docs.mistral.ai/inference/pricing",
+      "modelDocumentationUrl": "https://docs.mistral.ai/models/mistral-small-4-0-26-03",
+      "cachingSourceUrl": "https://docs.mistral.ai/inference/conversations/advanced/prompt-caching",
+      "batchSourceUrl": "https://docs.mistral.ai/inference/batch-processing",
+      "additionalSourceUrls": [],
+      "verifiedAt": "2026-12-21",
+      "notes": "Mistral global USD standard; dedicated/custom rates excluded. Earlier Mistral Large 3 not chosen; Mistral 5 Flash and Nano public preview models excluded from GA selection.",
+      "pricingEffectiveDates": [],
+      "contextWindowPrecision": "decimal_normalized_from_shorthand",
+      "maxOutputStatus": "unknown",
+      "minimumCacheablePrefixStatus": "unknown",
+      "minimumCacheablePrefixExplanation": "No verified model-specific minimum."
+    },
+    {
+      "key": "mistral:ministral-3b-2512",
+      "providerId": "mistral",
+      "providerName": "Mistral",
+      "developer": "Mistral",
+      "displayName": "Ministral 3 (3B)",
+      "modelId": "ministral-3b-2512",
+      "category": "smallest",
+      "categoryRationale": "Smallest 3B GA edge-family variant by published parameter count.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 256000,
+      "maxOutputTokens": null,
+      "minimumCacheablePrefixTokens": null,
+      "specificationNotes": "Context given as 1M or 256K in model card; normalized decimal notation. Separate max output limit is not published in retrieved model card; cannot substitute full context.",
+      "features": {
+        "caching": {
+          "status": "unknown",
+          "conditions": "Use prompt_cache_key and identical prefix; blocks of 64 tokens; short prompts cannot hit. No published minimum for a model with unconfirmed cache support. No separate write price or TTL established."
+        },
+        "cacheWrite": {
+          "status": "unknown",
+          "conditions": "Use prompt_cache_key and identical prefix; blocks of 64 tokens; short prompts cannot hit. No published minimum for a model with unconfirmed cache support. No separate write price or TTL established."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Model card lists Batching. Guide states async 50% discount, uses JSONL, up to 1M requests in a large batch. Batch cached price is unverified."
+        },
+        "cacheAndBatch": {
+          "status": "unknown",
+          "conditions": "Model card lists Batching. Guide states async 50% discount, uses JSONL, up to 1M requests in a large batch. Batch cached price is unverified."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.1,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 0.1,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Pricing table has a dash; generic 10% caching guidance does not establish support or a numeric rate for this model.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No model-specific storage price verified.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Use prompt_cache_key and identical prefix; blocks of 64 tokens; short prompts cannot hit. No published minimum for a model with unconfirmed cache support. No separate write price or TTL established.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 0.05,
+              "status": "supported",
+              "explanation": "Batch guide explicitly documents 50% discount; model card lists Batching.",
+              "origin": "derived_from_official_rule"
+            },
+            "output": {
+              "value": 0.05,
+              "status": "supported",
+              "explanation": "Batch guide explicitly documents 50% discount; model card lists Batching.",
+              "origin": "derived_from_official_rule"
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Batch plus cache stacking and model-specific batch read price not stated in retrieved docs.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No model-specific storage price verified.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Use prompt_cache_key and identical prefix; blocks of 64 tokens; short prompts cannot hit. No published minimum for a model with unconfirmed cache support. No separate write price or TTL established.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "timeDependent": false,
+        "regionalInferencePremium": 0.1,
+        "regionalEligibility": "Where supported"
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "No single start date for every current rate was established; verified snapshot applies on 2026-12-21.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://docs.mistral.ai/inference/pricing",
+      "modelDocumentationUrl": "https://docs.mistral.ai/models/ministral-3-3b-25-12",
+      "cachingSourceUrl": "https://docs.mistral.ai/inference/conversations/advanced/prompt-caching",
+      "batchSourceUrl": "https://docs.mistral.ai/inference/batch-processing",
+      "additionalSourceUrls": [],
+      "verifiedAt": "2026-12-21",
+      "notes": "Mistral global USD standard; dedicated/custom rates excluded. Earlier Mistral Large 3 not chosen; Mistral 5 Flash and Nano public preview models excluded from GA selection.",
+      "pricingEffectiveDates": [],
+      "contextWindowPrecision": "decimal_normalized_from_shorthand",
+      "maxOutputStatus": "unknown",
+      "minimumCacheablePrefixStatus": "unknown",
+      "minimumCacheablePrefixExplanation": "No verified model-specific minimum."
+    },
+    {
+      "key": "deepseek:deepseek-v4-pro",
+      "providerId": "deepseek",
+      "providerName": "DeepSeek",
+      "developer": "DeepSeek",
+      "displayName": "DeepSeek V4 Pro",
+      "modelId": "deepseek-v4-pro",
+      "category": "flagship",
+      "categoryRationale": "Current higher-capability Pro offering.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 1000000,
+      "maxOutputTokens": 384000,
+      "minimumCacheablePrefixTokens": null,
+      "specificationNotes": "1M context and maximum 384K output as published; normalized decimal tokens. Thinking and non-thinking are modes of same model.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Automatic disk cache; a persisted exact prefix unit must match. Persistence occurs at request boundaries, common-prefix detection and fixed intervals. Best effort, cleared in hours to days when unused. No model-specific minimum published in current guide. Cache miss standard rate includes processing; separate write charge not listed."
+        },
+        "cacheWrite": {
+          "status": "not_applicable",
+          "conditions": "Automatic disk cache; a persisted exact prefix unit must match. Persistence occurs at request boundaries, common-prefix detection and fixed intervals. Best effort, cleared in hours to days when unused. No model-specific minimum published in current guide. Cache miss standard rate includes processing; separate write charge not listed."
+        },
+        "batch": {
+          "status": "unknown",
+          "conditions": "No public batch-specific rates or eligibility located in official API pricing/docs; do not assume batch unsupported or apply generic 50% discount."
+        },
+        "cacheAndBatch": {
+          "status": "unknown",
+          "conditions": "No public batch-specific rates or eligibility located in official API pricing/docs; do not assume batch unsupported or apply generic 50% discount."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "peak",
+          "condition": {
+            "kind": "time_window",
+            "timezone": "UTC",
+            "weekdays": [
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri"
+            ],
+            "peakIntervals": [
+              {
+                "start": "01:00",
+                "end": "04:00"
+              },
+              {
+                "start": "06:00",
+                "end": "10:00"
+              }
+            ],
+            "intervalStartInclusive": true,
+            "intervalEndExclusive": true,
+            "excludeChinesePublicHolidays": true,
+            "match": "peak",
+            "holidayCalendarRequired": true
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 1.32,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 3.96,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.044,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separately verified cache write charge in this mode. Automatic disk cache; a persisted exact prefix unit must match. Persistence occurs at request boundaries, common-prefix detection and fixed intervals. Best effort, cleared in hours to days when unused. No model-specific minimum published in current guide. Cache miss standard rate includes processing; separate write charge not listed.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No eligible public batch endpoint or rate established for this model.",
+              "origin": null
+            },
+            "output": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No eligible public batch endpoint or rate established for this model.",
+              "origin": null
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No eligible public batch endpoint or rate established for this model.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Automatic disk cache; a persisted exact prefix unit must match. Persistence occurs at request boundaries, common-prefix detection and fixed intervals. Best effort, cleared in hours to days when unused. No model-specific minimum published in current guide. Cache miss standard rate includes processing; separate write charge not listed.",
+              "origin": null
+            }
+          },
+          "notes": "Cache miss is ordinary input; no separate cache write category published. Chinese public holiday dates must be supplied by an authoritative calendar. Boundary convention is implementation assumption."
+        },
+        {
+          "bandId": "off_peak",
+          "condition": {
+            "kind": "time_window",
+            "timezone": "UTC",
+            "weekdays": [
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri"
+            ],
+            "peakIntervals": [
+              {
+                "start": "01:00",
+                "end": "04:00"
+              },
+              {
+                "start": "06:00",
+                "end": "10:00"
+              }
+            ],
+            "intervalStartInclusive": true,
+            "intervalEndExclusive": true,
+            "excludeChinesePublicHolidays": true,
+            "match": "complement",
+            "holidayCalendarRequired": true
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.66,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 1.98,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.022,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separately verified cache write charge in this mode. Automatic disk cache; a persisted exact prefix unit must match. Persistence occurs at request boundaries, common-prefix detection and fixed intervals. Best effort, cleared in hours to days when unused. No model-specific minimum published in current guide. Cache miss standard rate includes processing; separate write charge not listed.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No eligible public batch endpoint or rate established for this model.",
+              "origin": null
+            },
+            "output": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No eligible public batch endpoint or rate established for this model.",
+              "origin": null
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No eligible public batch endpoint or rate established for this model.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Automatic disk cache; a persisted exact prefix unit must match. Persistence occurs at request boundaries, common-prefix detection and fixed intervals. Best effort, cleared in hours to days when unused. No model-specific minimum published in current guide. Cache miss standard rate includes processing; separate write charge not listed.",
+              "origin": null
+            }
+          },
+          "notes": "Cache miss is ordinary input; no separate cache write category published. Chinese public holiday dates must be supplied by an authoritative calendar. Boundary convention is implementation assumption."
+        }
+      ],
+      "contextAndTimeConditions": {
+        "timeDependent": true,
+        "peakTimezone": "UTC",
+        "chineseHolidaysExcluded": true,
+        "contextThresholdTokens": null
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "Scope-specific published dates recorded below; no single rate-wide effective date established.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://api-docs.deepseek.com/quick_start/pricing/",
+      "modelDocumentationUrl": "https://api-docs.deepseek.com/quick_start/pricing/",
+      "cachingSourceUrl": "https://api-docs.deepseek.com/guides/kv_cache/",
+      "batchSourceUrl": null,
+      "additionalSourceUrls": [
+        "https://api-docs.deepseek.com/updates/"
+      ],
+      "verifiedAt": "2026-12-21",
+      "notes": "Legacy Flash and vision-exp IDs are aliases of the current Flash backend, not distinct models. Prices stayed unchanged at December 14 Flash update. Pro remains available directly even though Together retired its serverless version.",
+      "modelVersion": "DeepSeek-V4-Pro-0813",
+      "pricingEffectiveDates": [
+        {
+          "date": "2026-08-16T16:00:00Z",
+          "scope": "Introduction of peak/off-peak schedule; not proof of start of all current Pro rates",
+          "sourceUrl": "https://api-docs.deepseek.com/news/news260813/"
+        }
+      ],
+      "contextWindowPrecision": "decimal_normalized_from_shorthand",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "unknown",
+      "minimumCacheablePrefixExplanation": "No verified model-specific minimum."
+    },
+    {
+      "key": "deepseek:deepseek-flash",
+      "providerId": "deepseek",
+      "providerName": "DeepSeek",
+      "developer": "DeepSeek",
+      "displayName": "DeepSeek V4.1 Flash",
+      "modelId": "deepseek-flash",
+      "category": "smallest",
+      "categoryRationale": "Flash is explicitly the smallest model of the current architecture. No distinct middle model.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 1000000,
+      "maxOutputTokens": 384000,
+      "minimumCacheablePrefixTokens": null,
+      "specificationNotes": "1M context and maximum 384K output as published; normalized decimal tokens. Thinking and non-thinking are modes of same model.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Automatic disk cache; a persisted exact prefix unit must match. Persistence occurs at request boundaries, common-prefix detection and fixed intervals. Best effort, cleared in hours to days when unused. No model-specific minimum published in current guide. Cache miss standard rate includes processing; separate write charge not listed."
+        },
+        "cacheWrite": {
+          "status": "not_applicable",
+          "conditions": "Automatic disk cache; a persisted exact prefix unit must match. Persistence occurs at request boundaries, common-prefix detection and fixed intervals. Best effort, cleared in hours to days when unused. No model-specific minimum published in current guide. Cache miss standard rate includes processing; separate write charge not listed."
+        },
+        "batch": {
+          "status": "unknown",
+          "conditions": "No public batch-specific rates or eligibility located in official API pricing/docs; do not assume batch unsupported or apply generic 50% discount."
+        },
+        "cacheAndBatch": {
+          "status": "unknown",
+          "conditions": "No public batch-specific rates or eligibility located in official API pricing/docs; do not assume batch unsupported or apply generic 50% discount."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "peak",
+          "condition": {
+            "kind": "time_window",
+            "timezone": "UTC",
+            "weekdays": [
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri"
+            ],
+            "peakIntervals": [
+              {
+                "start": "01:00",
+                "end": "04:00"
+              },
+              {
+                "start": "06:00",
+                "end": "10:00"
+              }
+            ],
+            "intervalStartInclusive": true,
+            "intervalEndExclusive": true,
+            "excludeChinesePublicHolidays": true,
+            "match": "peak",
+            "holidayCalendarRequired": true
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.3,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 1.2,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.006,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separately verified cache write charge in this mode. Automatic disk cache; a persisted exact prefix unit must match. Persistence occurs at request boundaries, common-prefix detection and fixed intervals. Best effort, cleared in hours to days when unused. No model-specific minimum published in current guide. Cache miss standard rate includes processing; separate write charge not listed.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No eligible public batch endpoint or rate established for this model.",
+              "origin": null
+            },
+            "output": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No eligible public batch endpoint or rate established for this model.",
+              "origin": null
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No eligible public batch endpoint or rate established for this model.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Automatic disk cache; a persisted exact prefix unit must match. Persistence occurs at request boundaries, common-prefix detection and fixed intervals. Best effort, cleared in hours to days when unused. No model-specific minimum published in current guide. Cache miss standard rate includes processing; separate write charge not listed.",
+              "origin": null
+            }
+          },
+          "notes": "Cache miss is ordinary input; no separate cache write category published. Chinese public holiday dates must be supplied by an authoritative calendar. Boundary convention is implementation assumption."
+        },
+        {
+          "bandId": "off_peak",
+          "condition": {
+            "kind": "time_window",
+            "timezone": "UTC",
+            "weekdays": [
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri"
+            ],
+            "peakIntervals": [
+              {
+                "start": "01:00",
+                "end": "04:00"
+              },
+              {
+                "start": "06:00",
+                "end": "10:00"
+              }
+            ],
+            "intervalStartInclusive": true,
+            "intervalEndExclusive": true,
+            "excludeChinesePublicHolidays": true,
+            "match": "complement",
+            "holidayCalendarRequired": true
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.15,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 0.6,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.003,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separately verified cache write charge in this mode. Automatic disk cache; a persisted exact prefix unit must match. Persistence occurs at request boundaries, common-prefix detection and fixed intervals. Best effort, cleared in hours to days when unused. No model-specific minimum published in current guide. Cache miss standard rate includes processing; separate write charge not listed.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No eligible public batch endpoint or rate established for this model.",
+              "origin": null
+            },
+            "output": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No eligible public batch endpoint or rate established for this model.",
+              "origin": null
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No eligible public batch endpoint or rate established for this model.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Automatic disk cache; a persisted exact prefix unit must match. Persistence occurs at request boundaries, common-prefix detection and fixed intervals. Best effort, cleared in hours to days when unused. No model-specific minimum published in current guide. Cache miss standard rate includes processing; separate write charge not listed.",
+              "origin": null
+            }
+          },
+          "notes": "Cache miss is ordinary input; no separate cache write category published. Chinese public holiday dates must be supplied by an authoritative calendar. Boundary convention is implementation assumption."
+        }
+      ],
+      "contextAndTimeConditions": {
+        "timeDependent": true,
+        "peakTimezone": "UTC",
+        "chineseHolidaysExcluded": true,
+        "contextThresholdTokens": null
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "Scope-specific published dates recorded below; no single rate-wide effective date established.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://api-docs.deepseek.com/quick_start/pricing/",
+      "modelDocumentationUrl": "https://api-docs.deepseek.com/quick_start/pricing/",
+      "cachingSourceUrl": "https://api-docs.deepseek.com/guides/kv_cache/",
+      "batchSourceUrl": null,
+      "additionalSourceUrls": [
+        "https://api-docs.deepseek.com/updates/"
+      ],
+      "verifiedAt": "2026-12-21",
+      "notes": "Legacy Flash and vision-exp IDs are aliases of the current Flash backend, not distinct models. Prices stayed unchanged at December 14 Flash update. Pro remains available directly even though Together retired its serverless version.",
+      "modelVersion": "DeepSeek-V4.1-Flash-1214",
+      "pricingEffectiveDates": [
+        {
+          "date": "2026-09-10T04:00:00Z",
+          "scope": "Flash time-dependent rates updated; Dec 14 model update kept prices unchanged",
+          "sourceUrl": "https://api-docs.deepseek.com/news/news260910/"
+        }
+      ],
+      "contextWindowPrecision": "decimal_normalized_from_shorthand",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "unknown",
+      "minimumCacheablePrefixExplanation": "No verified model-specific minimum."
+    },
+    {
+      "key": "groq:openai/gpt-oss-120b",
+      "providerId": "groq",
+      "providerName": "Groq",
+      "developer": "OpenAI",
+      "displayName": "GPT OSS 120B",
+      "modelId": "openai/gpt-oss-120b",
+      "category": "flagship",
+      "categoryRationale": "Featured flagship open-weight reasoning model on Groq.",
+      "availability": "production",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 131072,
+      "maxOutputTokens": 65536,
+      "minimumCacheablePrefixTokens": null,
+      "specificationNotes": "Catalog states context/completion limits. Llama completion max equal to context does not imply output can use full context with nonempty input.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Automatic exact-prefix matching, no additional fee, expires after two hours of inactivity; provider reports model-dependent minimum 128–1024 tokens, but exact threshold for selected model not verified."
+        },
+        "cacheWrite": {
+          "status": "not_applicable",
+          "conditions": "Automatic exact-prefix matching, no additional fee, expires after two hours of inactivity; provider reports model-dependent minimum 128–1024 tokens, but exact threshold for selected model not verified."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Batch guide lists this model; 24h to 7d asynchronous JSONL, 50% base rates; cache discount cannot stack."
+        },
+        "cacheAndBatch": {
+          "status": "unsupported",
+          "conditions": "Batch guide lists this model; 24h to 7d asynchronous JSONL, 50% base rates; cache discount cannot stack."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.33,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 0.71,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.165,
+              "status": "supported",
+              "explanation": "Prompt caching guide: 50% of synchronous input on eligible cache hits.",
+              "origin": "derived_from_official_rule"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separately verified cache write charge in this mode. Automatic exact-prefix matching, no additional fee, expires after two hours of inactivity; provider reports model-dependent minimum 128–1024 tokens, but exact threshold for selected model not verified.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 0.165,
+              "status": "supported",
+              "explanation": "Groq batch guide: 50% of synchronous API rate.",
+              "origin": "derived_from_official_rule"
+            },
+            "output": {
+              "value": 0.355,
+              "status": "supported",
+              "explanation": "Groq batch guide: 50% of synchronous API rate.",
+              "origin": "derived_from_official_rule"
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unsupported",
+              "explanation": "Groq expressly disallows stacking: any batch input, even a hit, is billed at normal batch input price.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separately verified cache write charge in this mode. Automatic exact-prefix matching, no additional fee, expires after two hours of inactivity; provider reports model-dependent minimum 128–1024 tokens, but exact threshold for selected model not verified.",
+              "origin": null
+            }
+          },
+          "notes": "No cache surcharge on supported models. No special batch cached rate; use batch input rate across all input tokens."
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "timeDependent": false,
+        "nonStackingCacheBatch": true,
+        "minimumCacheablePrefixRangeTokens": [
+          128,
+          1024
+        ]
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "No single start date for every current rate was established; verified snapshot applies on 2026-12-21.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://console.groq.com/docs/models",
+      "modelDocumentationUrl": "https://console.groq.com/docs/model/openai/gpt-oss-120b",
+      "cachingSourceUrl": "https://console.groq.com/docs/prompt-caching",
+      "batchSourceUrl": "https://console.groq.com/docs/batch",
+      "additionalSourceUrls": [],
+      "verifiedAt": "2026-12-21",
+      "notes": "Hosted inference; benchmark results from creator may not transfer to Groq quantization/harness. Preview can be removed at short notice. Enterprise row must be excluded from numeric comparison until quote verified.",
+      "pricingEffectiveDates": [],
+      "contextWindowPrecision": "published_numeric",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "unknown",
+      "minimumCacheablePrefixExplanation": "No verified model-specific minimum."
+    },
+    {
+      "key": "groq:qwen/qwen3.8-27b",
+      "providerId": "groq",
+      "providerName": "Groq",
+      "developer": "Alibaba Qwen",
+      "displayName": "Qwen/Qwen3.8-27B",
+      "modelId": "qwen/qwen3.8-27b",
+      "category": "mid-tier",
+      "categoryRationale": "Intermediate 27B public-price option by size. Preview and more expensive than GPT OSS, so exclude from production-only rankings.",
+      "availability": "preview",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 131072,
+      "maxOutputTokens": 16384,
+      "minimumCacheablePrefixTokens": null,
+      "specificationNotes": "Catalog states context/completion limits. Llama completion max equal to context does not imply output can use full context with nonempty input.",
+      "features": {
+        "caching": {
+          "status": "unsupported",
+          "conditions": "Not on exhaustive supported-model cache list."
+        },
+        "cacheWrite": {
+          "status": "unsupported",
+          "conditions": "Not on exhaustive supported-model cache list."
+        },
+        "batch": {
+          "status": "unsupported",
+          "conditions": "Preview model not listed in batch chat model table."
+        },
+        "cacheAndBatch": {
+          "status": "not_applicable",
+          "conditions": "Preview model not listed in batch chat model table."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.8,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 4,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unsupported",
+              "explanation": "Not included in Groq exhaustive supported caching list.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unsupported",
+              "explanation": "No separately verified cache write charge in this mode. Not on exhaustive supported-model cache list.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": null,
+              "status": "unsupported",
+              "explanation": "Not listed as supported in chat batch model list.",
+              "origin": null
+            },
+            "output": {
+              "value": null,
+              "status": "unsupported",
+              "explanation": "Not listed as supported in chat batch model list.",
+              "origin": null
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "Batch not supported.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unsupported",
+              "explanation": "No separately verified cache write charge in this mode. Not on exhaustive supported-model cache list.",
+              "origin": null
+            }
+          },
+          "notes": "No cache surcharge on supported models. No special batch cached rate; use batch input rate across all input tokens."
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "timeDependent": false,
+        "nonStackingCacheBatch": true
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "No single start date for every current rate was established; verified snapshot applies on 2026-12-21.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://console.groq.com/docs/models",
+      "modelDocumentationUrl": "https://console.groq.com/docs/model/qwen/qwen3.8-27b",
+      "cachingSourceUrl": "https://console.groq.com/docs/prompt-caching",
+      "batchSourceUrl": "https://console.groq.com/docs/batch",
+      "additionalSourceUrls": [],
+      "verifiedAt": "2026-12-21",
+      "notes": "Hosted inference; benchmark results from creator may not transfer to Groq quantization/harness. Preview can be removed at short notice. Enterprise row must be excluded from numeric comparison until quote verified.",
+      "pricingEffectiveDates": [],
+      "contextWindowPrecision": "published_numeric",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "not_applicable",
+      "minimumCacheablePrefixExplanation": "Caching unavailable on this model."
+    },
+    {
+      "key": "groq:openai/gpt-oss-20b",
+      "providerId": "groq",
+      "providerName": "Groq",
+      "developer": "OpenAI",
+      "displayName": "GPT OSS 20B",
+      "modelId": "openai/gpt-oss-20b",
+      "category": "smallest",
+      "categoryRationale": "Smallest publicly priced production general text model in supported catalog.",
+      "availability": "production",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 131072,
+      "maxOutputTokens": 65536,
+      "minimumCacheablePrefixTokens": null,
+      "specificationNotes": "Catalog states context/completion limits. Llama completion max equal to context does not imply output can use full context with nonempty input.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Automatic exact-prefix matching, no additional fee, expires after two hours of inactivity; provider reports model-dependent minimum 128–1024 tokens, but exact threshold for selected model not verified."
+        },
+        "cacheWrite": {
+          "status": "not_applicable",
+          "conditions": "Automatic exact-prefix matching, no additional fee, expires after two hours of inactivity; provider reports model-dependent minimum 128–1024 tokens, but exact threshold for selected model not verified."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Batch guide lists this model; 24h to 7d asynchronous JSONL, 50% base rates; cache discount cannot stack."
+        },
+        "cacheAndBatch": {
+          "status": "unsupported",
+          "conditions": "Batch guide lists this model; 24h to 7d asynchronous JSONL, 50% base rates; cache discount cannot stack."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.17,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 0.36,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.085,
+              "status": "supported",
+              "explanation": "Prompt caching guide: 50% of synchronous input on eligible cache hits.",
+              "origin": "derived_from_official_rule"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separately verified cache write charge in this mode. Automatic exact-prefix matching, no additional fee, expires after two hours of inactivity; provider reports model-dependent minimum 128–1024 tokens, but exact threshold for selected model not verified.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": 0.085,
+              "status": "supported",
+              "explanation": "Groq batch guide: 50% of synchronous API rate.",
+              "origin": "derived_from_official_rule"
+            },
+            "output": {
+              "value": 0.18,
+              "status": "supported",
+              "explanation": "Groq batch guide: 50% of synchronous API rate.",
+              "origin": "derived_from_official_rule"
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unsupported",
+              "explanation": "Groq expressly disallows stacking: any batch input, even a hit, is billed at normal batch input price.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separately verified cache write charge in this mode. Automatic exact-prefix matching, no additional fee, expires after two hours of inactivity; provider reports model-dependent minimum 128–1024 tokens, but exact threshold for selected model not verified.",
+              "origin": null
+            }
+          },
+          "notes": "No cache surcharge on supported models. No special batch cached rate; use batch input rate across all input tokens."
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "timeDependent": false,
+        "nonStackingCacheBatch": true,
+        "minimumCacheablePrefixRangeTokens": [
+          128,
+          1024
+        ]
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "No single start date for every current rate was established; verified snapshot applies on 2026-12-21.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://console.groq.com/docs/models",
+      "modelDocumentationUrl": "https://console.groq.com/docs/model/openai/gpt-oss-20b",
+      "cachingSourceUrl": "https://console.groq.com/docs/prompt-caching",
+      "batchSourceUrl": "https://console.groq.com/docs/batch",
+      "additionalSourceUrls": [],
+      "verifiedAt": "2026-12-21",
+      "notes": "Hosted inference; benchmark results from creator may not transfer to Groq quantization/harness. Preview can be removed at short notice. Enterprise row must be excluded from numeric comparison until quote verified.",
+      "pricingEffectiveDates": [],
+      "contextWindowPrecision": "published_numeric",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "unknown",
+      "minimumCacheablePrefixExplanation": "No verified model-specific minimum."
+    },
+    {
+      "key": "groq:llama-3.1-8b-instant",
+      "providerId": "groq",
+      "providerName": "Groq",
+      "developer": "Meta",
+      "displayName": "Llama 3.1 8B",
+      "modelId": "llama-3.1-8b-instant",
+      "category": "smallest",
+      "categoryRationale": "Actual smaller 8B production model available only to enterprise; supplementary, not public cost candidate.",
+      "availability": "enterprise_contact_sales",
+      "standardPricingAvailable": false,
+      "contextWindowTokens": 131072,
+      "maxOutputTokens": 131072,
+      "minimumCacheablePrefixTokens": null,
+      "specificationNotes": "Catalog states context/completion limits. Llama completion max equal to context does not imply output can use full context with nonempty input.",
+      "features": {
+        "caching": {
+          "status": "unsupported",
+          "conditions": "Not on exhaustive supported-model cache list."
+        },
+        "cacheWrite": {
+          "status": "unsupported",
+          "conditions": "Not on exhaustive supported-model cache list."
+        },
+        "batch": {
+          "status": "supported",
+          "conditions": "Batch guide lists this model; 24h to 7d asynchronous JSONL, 50% base rates; cache discount cannot stack."
+        },
+        "cacheAndBatch": {
+          "status": "unsupported",
+          "conditions": "Batch guide lists this model; 24h to 7d asynchronous JSONL, 50% base rates; cache discount cannot stack."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Enterprise Contact Sales; public input rate unavailable.",
+              "origin": null
+            },
+            "output": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Enterprise Contact Sales; public output rate unavailable.",
+              "origin": null
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unsupported",
+              "explanation": "Not included in Groq exhaustive supported caching list.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unsupported",
+              "explanation": "No separately verified cache write charge in this mode. Not on exhaustive supported-model cache list.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Supported batch model, but enterprise base price is not public.",
+              "origin": null
+            },
+            "output": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Supported batch model, but enterprise base price is not public.",
+              "origin": null
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unsupported",
+              "explanation": "Groq expressly disallows stacking: any batch input, even a hit, is billed at normal batch input price.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "not_applicable",
+              "explanation": "No separate storage fee in this pricing mode, or caching is unavailable.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unsupported",
+              "explanation": "No separately verified cache write charge in this mode. Not on exhaustive supported-model cache list.",
+              "origin": null
+            }
+          },
+          "notes": "No cache surcharge on supported models. No special batch cached rate; use batch input rate across all input tokens."
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "timeDependent": false,
+        "nonStackingCacheBatch": true
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "No single start date for every current rate was established; verified snapshot applies on 2026-12-21.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://console.groq.com/docs/models",
+      "modelDocumentationUrl": "https://console.groq.com/docs/model/llama-3.1-8b-instant",
+      "cachingSourceUrl": "https://console.groq.com/docs/prompt-caching",
+      "batchSourceUrl": "https://console.groq.com/docs/batch",
+      "additionalSourceUrls": [],
+      "verifiedAt": "2026-12-21",
+      "notes": "Hosted inference; benchmark results from creator may not transfer to Groq quantization/harness. Preview can be removed at short notice. Enterprise row must be excluded from numeric comparison until quote verified.",
+      "pricingEffectiveDates": [],
+      "contextWindowPrecision": "published_numeric",
+      "maxOutputStatus": "supported",
+      "minimumCacheablePrefixStatus": "not_applicable",
+      "minimumCacheablePrefixExplanation": "Caching unavailable on this model."
+    },
+    {
+      "key": "together:moonshotai/Kimi-K3.1-Pro",
+      "providerId": "together",
+      "providerName": "Together AI",
+      "developer": "Moonshot AI",
+      "displayName": "Kimi K3.1 Pro",
+      "modelId": "moonshotai/Kimi-K3.1-Pro",
+      "category": "flagship",
+      "categoryRationale": "Highest performing open-weights release in Dec 18 Artificial Analysis snapshot; available serverless.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 1048576,
+      "maxOutputTokens": null,
+      "minimumCacheablePrefixTokens": null,
+      "specificationNotes": "Hosting catalog specifies context but no separate output cap; creator limits cannot be assumed to equal hosting limits.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Serverless catalog lists cached read price where available. Cache prefix threshold, write price, TTL and stackability not confirmed from public serverless docs. Do not apply dedicated endpoint cache rules."
+        },
+        "cacheWrite": {
+          "status": "unknown",
+          "conditions": "Serverless catalog lists cached read price where available. Cache prefix threshold, write price, TTL and stackability not confirmed from public serverless docs. Do not apply dedicated endpoint cache rules."
+        },
+        "batch": {
+          "status": "unknown",
+          "conditions": "Batch supports most serverless text models. Only selected audio models are discounted in current guide; unlisted models use standard rates. Model-level execution and cache behavior not live-tested. 24h window, up to 50k requests, one model per job."
+        },
+        "cacheAndBatch": {
+          "status": "unknown",
+          "conditions": "Batch supports most serverless text models. Only selected audio models are discounted in current guide; unlisted models use standard rates. Model-level execution and cache behavior not live-tested. 24h window, up to 50k requests, one model per job."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 2,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 10,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.2,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No model-specific cache storage rate confirmed.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Serverless catalog lists cached read price where available. Cache prefix threshold, write price, TTL and stackability not confirmed from public serverless docs. Do not apply dedicated endpoint cache rules.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Model-specific batch eligibility not verified. Conditional rule: standard input rate if eligible.",
+              "origin": null
+            },
+            "output": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Model-specific batch eligibility not verified. Conditional rule: standard output rate if eligible.",
+              "origin": null
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Batch documentation does not resolve whether discounted cached reads work in batch.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No model-specific cache storage rate confirmed.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Serverless catalog lists cached read price where available. Cache prefix threshold, write price, TTL and stackability not confirmed from public serverless docs. Do not apply dedicated endpoint cache rules.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "timeDependent": false,
+        "conditionalBatchPricing": {
+          "eligibilityVerified": false,
+          "inputUsdPerMillion": 2,
+          "outputUsdPerMillion": 10,
+          "rule": "Official batch documentation: eligible models outside the selected discount list use standard rates. Do not activate until eligibility confirmed."
+        },
+        "regionalUSOnlyMultiplier": 1.25,
+        "regionalEligibility": "See catalog US-only table; do not infer eligibility for other models."
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "Scope-specific published dates recorded below; no single rate-wide effective date established.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://docs.together.ai/docs/serverless/models",
+      "modelDocumentationUrl": "https://www.together.ai/models/kimi-k3-1-pro",
+      "cachingSourceUrl": "https://docs.together.ai/docs/serverless/models",
+      "batchSourceUrl": "https://docs.together.ai/docs/inference/batch/overview",
+      "additionalSourceUrls": [
+        "https://www.together.ai/pricing",
+        "https://docs.together.ai/docs/serverless/models",
+        "https://docs.together.ai/docs/changelog"
+      ],
+      "verifiedAt": "2026-12-21",
+      "notes": "Serverless model ID is case-sensitive. Quantization in catalog: Kimi NVFP4, DeepSeek FP4, Qwen FP8. Standard and batch text list prices only; model-specific batch compatibility not API-tested.",
+      "pricingEffectiveDates": [
+        {
+          "date": "2026-11-05",
+          "scope": "Serverless launch standard token rates",
+          "sourceUrl": "https://docs.together.ai/docs/changelog"
+        }
+      ],
+      "contextWindowPrecision": "published_numeric",
+      "maxOutputStatus": "unknown",
+      "minimumCacheablePrefixStatus": "unknown",
+      "minimumCacheablePrefixExplanation": "No verified model-specific minimum."
+    },
+    {
+      "key": "together:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "providerId": "together",
+      "providerName": "Together AI",
+      "developer": "DeepSeek",
+      "displayName": "DeepSeek V4.1 Flash 1214",
+      "modelId": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "category": "mid-tier",
+      "categoryRationale": "Lower-cost general agent model, intermediate choice in this hosted portfolio.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 1000000,
+      "maxOutputTokens": null,
+      "minimumCacheablePrefixTokens": null,
+      "specificationNotes": "Hosting catalog specifies context but no separate output cap; creator limits cannot be assumed to equal hosting limits.",
+      "features": {
+        "caching": {
+          "status": "supported",
+          "conditions": "Serverless catalog lists cached read price where available. Cache prefix threshold, write price, TTL and stackability not confirmed from public serverless docs. Do not apply dedicated endpoint cache rules."
+        },
+        "cacheWrite": {
+          "status": "unknown",
+          "conditions": "Serverless catalog lists cached read price where available. Cache prefix threshold, write price, TTL and stackability not confirmed from public serverless docs. Do not apply dedicated endpoint cache rules."
+        },
+        "batch": {
+          "status": "unknown",
+          "conditions": "Batch supports most serverless text models. Only selected audio models are discounted in current guide; unlisted models use standard rates. Model-level execution and cache behavior not live-tested. 24h window, up to 50k requests, one model per job."
+        },
+        "cacheAndBatch": {
+          "status": "unknown",
+          "conditions": "Batch supports most serverless text models. Only selected audio models are discounted in current guide; unlisted models use standard rates. Model-level execution and cache behavior not live-tested. 24h window, up to 50k requests, one model per job."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.24,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 0.96,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": 0.0048,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No model-specific cache storage rate confirmed.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Serverless catalog lists cached read price where available. Cache prefix threshold, write price, TTL and stackability not confirmed from public serverless docs. Do not apply dedicated endpoint cache rules.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Model-specific batch eligibility not verified. Conditional rule: standard input rate if eligible.",
+              "origin": null
+            },
+            "output": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Model-specific batch eligibility not verified. Conditional rule: standard output rate if eligible.",
+              "origin": null
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Batch documentation does not resolve whether discounted cached reads work in batch.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No model-specific cache storage rate confirmed.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Serverless catalog lists cached read price where available. Cache prefix threshold, write price, TTL and stackability not confirmed from public serverless docs. Do not apply dedicated endpoint cache rules.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "timeDependent": false,
+        "conditionalBatchPricing": {
+          "eligibilityVerified": false,
+          "inputUsdPerMillion": 0.24,
+          "outputUsdPerMillion": 0.96,
+          "rule": "Official batch documentation: eligible models outside the selected discount list use standard rates. Do not activate until eligibility confirmed."
+        },
+        "regionalUSOnlyMultiplier": 1.25,
+        "regionalEligibility": "See catalog US-only table; do not infer eligibility for other models."
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "Scope-specific published dates recorded below; no single rate-wide effective date established.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://docs.together.ai/docs/serverless/models",
+      "modelDocumentationUrl": "https://www.together.ai/models/deepseek-v4-1-flash-1214",
+      "cachingSourceUrl": "https://docs.together.ai/docs/serverless/models",
+      "batchSourceUrl": "https://docs.together.ai/docs/inference/batch/overview",
+      "additionalSourceUrls": [
+        "https://www.together.ai/pricing",
+        "https://docs.together.ai/docs/serverless/models",
+        "https://docs.together.ai/docs/changelog"
+      ],
+      "verifiedAt": "2026-12-21",
+      "notes": "Serverless model ID is case-sensitive. Quantization in catalog: Kimi NVFP4, DeepSeek FP4, Qwen FP8. Standard and batch text list prices only; model-specific batch compatibility not API-tested.",
+      "pricingEffectiveDates": [
+        {
+          "date": "2026-12-15",
+          "scope": "Serverless launch standard token rates",
+          "sourceUrl": "https://docs.together.ai/docs/changelog"
+        }
+      ],
+      "contextWindowPrecision": "decimal_normalized_from_shorthand",
+      "maxOutputStatus": "unknown",
+      "minimumCacheablePrefixStatus": "unknown",
+      "minimumCacheablePrefixExplanation": "No verified model-specific minimum."
+    },
+    {
+      "key": "together:Qwen/Qwen3.5-9B",
+      "providerId": "together",
+      "providerName": "Together AI",
+      "developer": "Alibaba Qwen",
+      "displayName": "Qwen3.5 9B",
+      "modelId": "Qwen/Qwen3.5-9B",
+      "category": "smallest",
+      "categoryRationale": "Smallest practical general text option among the selected current publicly priced serverless models; 9B parameters.",
+      "availability": "current",
+      "standardPricingAvailable": true,
+      "contextWindowTokens": 262144,
+      "maxOutputTokens": null,
+      "minimumCacheablePrefixTokens": null,
+      "specificationNotes": "Hosting catalog specifies context but no separate output cap; creator limits cannot be assumed to equal hosting limits.",
+      "features": {
+        "caching": {
+          "status": "unknown",
+          "conditions": "Serverless catalog lists cached read price where available. Cache prefix threshold, write price, TTL and stackability not confirmed from public serverless docs. Do not apply dedicated endpoint cache rules."
+        },
+        "cacheWrite": {
+          "status": "unknown",
+          "conditions": "Serverless catalog lists cached read price where available. Cache prefix threshold, write price, TTL and stackability not confirmed from public serverless docs. Do not apply dedicated endpoint cache rules."
+        },
+        "batch": {
+          "status": "unknown",
+          "conditions": "Batch supports most serverless text models. Only selected audio models are discounted in current guide; unlisted models use standard rates. Model-level execution and cache behavior not live-tested. 24h window, up to 50k requests, one model per job."
+        },
+        "cacheAndBatch": {
+          "status": "unknown",
+          "conditions": "Batch supports most serverless text models. Only selected audio models are discounted in current guide; unlisted models use standard rates. Model-level execution and cache behavior not live-tested. 24h window, up to 50k requests, one model per job."
+        }
+      },
+      "pricingBands": [
+        {
+          "bandId": "base",
+          "condition": {
+            "kind": "unconditional"
+          },
+          "effectiveFrom": null,
+          "effectiveUntil": null,
+          "standard": {
+            "input": {
+              "value": 0.17,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "output": {
+              "value": 0.25,
+              "status": "supported",
+              "explanation": "Published numeric value.",
+              "origin": "published"
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Catalog uses dash for this model; no cached token rate or explicit support confirmed.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No model-specific cache storage rate confirmed.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Serverless catalog lists cached read price where available. Cache prefix threshold, write price, TTL and stackability not confirmed from public serverless docs. Do not apply dedicated endpoint cache rules.",
+              "origin": null
+            }
+          },
+          "batch": {
+            "input": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Model-specific batch eligibility not verified. Conditional rule: standard input rate if eligible.",
+              "origin": null
+            },
+            "output": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Model-specific batch eligibility not verified. Conditional rule: standard output rate if eligible.",
+              "origin": null
+            },
+            "cachedInput": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "Batch documentation does not resolve whether discounted cached reads work in batch.",
+              "origin": null
+            },
+            "cacheWrite": [],
+            "cacheStorageUsdPerMillionTokenHour": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No model-specific cache storage rate confirmed.",
+              "origin": null
+            },
+            "cacheWriteUnspecifiedRate": {
+              "value": null,
+              "status": "unknown",
+              "explanation": "No separately verified cache write charge in this mode. Serverless catalog lists cached read price where available. Cache prefix threshold, write price, TTL and stackability not confirmed from public serverless docs. Do not apply dedicated endpoint cache rules.",
+              "origin": null
+            }
+          },
+          "notes": ""
+        }
+      ],
+      "contextAndTimeConditions": {
+        "contextThresholdTokens": null,
+        "timeDependent": false,
+        "conditionalBatchPricing": {
+          "eligibilityVerified": false,
+          "inputUsdPerMillion": 0.17,
+          "outputUsdPerMillion": 0.25,
+          "rule": "Official batch documentation: eligible models outside the selected discount list use standard rates. Do not activate until eligibility confirmed."
+        },
+        "regionalUSOnlyMultiplier": null,
+        "regionalEligibility": "See catalog US-only table; do not infer eligibility for other models."
+      },
+      "pricingEffectiveDate": null,
+      "effectiveDateExplanation": "Scope-specific published dates recorded below; no single rate-wide effective date established.",
+      "announcedChanges": [],
+      "pricingSourceUrl": "https://docs.together.ai/docs/serverless/models",
+      "modelDocumentationUrl": "https://www.together.ai/models/qwen3-5-9b",
+      "cachingSourceUrl": "https://docs.together.ai/docs/serverless/models",
+      "batchSourceUrl": "https://docs.together.ai/docs/inference/batch/overview",
+      "additionalSourceUrls": [
+        "https://www.together.ai/pricing",
+        "https://docs.together.ai/docs/serverless/models",
+        "https://docs.together.ai/docs/changelog"
+      ],
+      "verifiedAt": "2026-12-21",
+      "notes": "Serverless model ID is case-sensitive. Quantization in catalog: Kimi NVFP4, DeepSeek FP4, Qwen FP8. Standard and batch text list prices only; model-specific batch compatibility not API-tested.",
+      "pricingEffectiveDates": [
+        {
+          "date": "2026-05-29",
+          "scope": "Current standard token rates effective",
+          "sourceUrl": "https://docs.together.ai/docs/changelog"
+        }
+      ],
+      "contextWindowPrecision": "published_numeric",
+      "maxOutputStatus": "unknown",
+      "minimumCacheablePrefixStatus": "unknown",
+      "minimumCacheablePrefixExplanation": "No verified model-specific minimum."
+    }
+  ],
+  "researchGaps": [
+    {
+      "provider": "OpenAI",
+      "gap": "Pricing effective date for every current rate not independently established; active prices verified today. Additional Fast, Flex, background, residency, FedRAMP and alpha private processing are separate modes, not default rates."
+    },
+    {
+      "provider": "Anthropic",
+      "gap": "Fable, Sonnet, Haiku chosen; Opus also current. Haiku uses whole-request long band. All cache write/read batch prices derived from documented stacking rule, not estimated."
+    },
+    {
+      "provider": "Google Gemini",
+      "gap": "Flash-Lite 3.5 model-specific implicit/explicit minimum not found; old 3.1 is cheaper and still callable until scheduled shutdown May 7 2027 but not recommended. 2.5 Flash-Lite is access-restricted. Gemini 4 change Jan 12 2027 excluded. Separate storage charge retained for Flash-Lite."
+    },
+    {
+      "provider": "Mistral",
+      "gap": "Small 4 and Ministral 3B cache price dashes conflict with broad cache guidance; status unknown rather than 0 or an inferred 10%. Batch cache stacking, separate write prices, TTLs and max output limits not verified. Mistral 5 preview excluded."
+    },
+    {
+      "provider": "DeepSeek",
+      "gap": "Only two current distinct models, middle tier unavailable. Legacy aliases map to Flash. Batch availability and rate unverified; peak/off-peak Chinese public holiday schedule requires external official calendar. Token limit shorthand normalized; exact binary interpretation not established."
+    },
+    {
+      "provider": "Groq",
+      "gap": "Only two publicly priced production general text models after Llama becomes enterprise-priced. Qwen 27B public price is preview; enterprise 8B supplementary, no public price. Provider reports a model-dependent cache floor of 128–1024 tokens, but exact selected model floor not verified; batch caching discount never stacks. No authentication/API availability test."
+    },
+    {
+      "provider": "Together AI",
+      "gap": "Supplementary seventh provider. Serverless catalog lists context but no separate output cap. Minimum prefix, cache writes, TTL and batch cached read pricing not verified. Batch eligibility is stated generally, not verified per selected model; numeric active batch prices remain null. Conditional fallback standard rates are preserved separately; listed selected discount models are audio only. Hosted DeepSeek differs in pricing from direct API."
+    },
+    {
+      "provider": "All",
+      "gap": "Public documentation snapshot, not a live authenticated request or invoice. Taxes, negotiated contracts, tool fees, multimedia rates, quotas, retry fees and non-standard service tiers are outside default token rates. A null numeric value blocks affected calculation; never coerce to zero. Category assignment uses active recommended portfolio and access, not undocumented parameter counts."
+    }
+  ]
+}
