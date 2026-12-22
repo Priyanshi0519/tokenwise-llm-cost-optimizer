@@ -5,10 +5,14 @@ import { qualityRequirementSchema } from "../catalogue/quality";
 import { providerIdSchema, taskTypeSchema } from "../catalogue/schemas";
 import { snapshot } from "../catalogue/snapshot";
 import type { PortfolioWorkload } from "../optimisation";
+import {
+  intakeFieldValue, intakeReviewSchema, monthlyRequestEstimate, optionalIntakeFields, reviewForWorkload, updateIntakeFields,
+  type IntakeReview, type IntakeField, type WorkloadProvenance,
+} from "./provenance";
 
 export const MAX_WORKLOADS = 20;
 export const STORAGE_KEY = "tokenwise.calculator";
-const VERSION = 1;
+const VERSION = 2;
 const numericText = z.string().max(64);
 const optionalChoice = z.enum(["", "yes", "no"]);
 
@@ -20,7 +24,7 @@ const currentUsageSchema = z.strictObject({
   storedTokens: numericText,
   storageHours: numericText,
 });
-const workloadDraftSchema = z.strictObject({
+const legacyWorkloadSchema = z.strictObject({
   id: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/),
   name: z.string().max(100),
   providerId: z.union([providerIdSchema, z.literal("")]),
@@ -47,21 +51,59 @@ const workloadDraftSchema = z.strictObject({
   isChinesePublicHoliday: optionalChoice,
   current: currentUsageSchema,
 });
+const workloadDraftSchema = legacyWorkloadSchema.extend({
+  taskType: z.union([taskTypeSchema, z.literal("")]),
+  qualityRequirement: z.union([qualityRequirementSchema, z.literal("")]),
+});
 const preferenceDraftSchema = z.strictObject({
   allowCrossProvider: z.boolean(),
   includePreview: z.boolean(),
   assumePeak: z.boolean(),
 });
-const formSchema = z.strictObject({
-  workloads: z.array(workloadDraftSchema).min(1).max(MAX_WORKLOADS),
+const legacyFormSchema = z.strictObject({
+  workloads: z.array(legacyWorkloadSchema).min(1).max(MAX_WORKLOADS),
   preferences: preferenceDraftSchema,
   example: z.boolean(),
-}).refine(form => new Set(form.workloads.map(line => line.id)).size === form.workloads.length);
-const storedSchema = z.strictObject({ version: z.literal(VERSION), form: formSchema });
+});
+const uniqueIds = (form: { workloads: { id: string }[] }) => new Set(form.workloads.map(line => line.id)).size === form.workloads.length;
+const workloadListSchema = z.array(workloadDraftSchema).min(1).max(MAX_WORKLOADS);
+const formSchema = legacyFormSchema.extend({ workloads: workloadListSchema, intake: intakeReviewSchema.optional() })
+  .refine(uniqueIds).refine(consistentIntake);
+const storedSchema = z.discriminatedUnion("version", [
+  z.strictObject({ version: z.literal(1), form: legacyFormSchema.refine(uniqueIds) }),
+  z.strictObject({ version: z.literal(VERSION), form: formSchema }),
+]);
+export const intakeDraftSchema = z.strictObject({ workloads: workloadListSchema, intake: intakeReviewSchema })
+  .refine(uniqueIds).refine(({ workloads, intake }) => workloads.length === Object.keys(intake).length && consistentIntake({ workloads, intake }));
 
 export type WorkloadDraft = z.infer<typeof workloadDraftSchema>;
 export type PreferenceDraft = z.infer<typeof preferenceDraftSchema>;
 export type CalculatorDraft = z.infer<typeof formSchema>;
+export type IntakeDraft = z.infer<typeof intakeDraftSchema>;
+
+function validProvenance(line: WorkloadDraft, review: WorkloadProvenance) {
+  if (review.modelIssue && (line.modelKey || review.fields.modelKey !== "missing")) return false;
+  if (review.approximate.some(field => review.fields[field] !== "provided" && !(field === "monthlyRequests" && review.requestBasis))) return false;
+  if (review.requestBasis && (review.fields.monthlyRequests !== "inferred" || line.monthlyRequests !==
+    String(monthlyRequestEstimate(review.requestBasis.count, review.requestBasis.basis)))) return false;
+  return (Object.entries(review.fields) as [IntakeField, string][]).every(([field, source]) => {
+    const value = intakeFieldValue(line, field);
+    if (source === "missing") return !value.trim() && (!review.reviewed || optionalIntakeFields.has(field));
+    if (!value.trim()) return false;
+    if (source === "defaulted") return field === "current.processingMode" ? value === "standard" :
+      (field === "repeatedPrefixPercent" || field === "batchEligiblePercent") && value === "0";
+    if (source === "inferred") return field === "name" || field === "taskType" || field === "providerId" ||
+      (field === "monthlyRequests" && !!review.requestBasis);
+    return true;
+  });
+}
+
+function consistentIntake({ workloads, intake }: { workloads: WorkloadDraft[]; intake?: IntakeReview }) {
+  return Object.entries(intake ?? {}).every(([id, review]) => {
+    const line = workloads.find(item => item.id === id);
+    return !!line && validProvenance(line, review);
+  });
+}
 
 const newId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join("-");
 const defaultCurrent = () => ({
@@ -146,13 +188,29 @@ export function selectProvider(line: WorkloadDraft, providerId: WorkloadDraft["p
 }
 
 export function updatePreferences(form: CalculatorDraft, preferences: PreferenceDraft): CalculatorDraft {
-  return {
-    ...form, preferences,
-    workloads: form.workloads.map(line => {
-      const eligibility = getModelEligibility(line.modelKey, preferences);
-      return !eligibility.eligible && eligibility.reason === "preview_excluded" ? selectModel(line, "") : line;
-    }),
-  };
+  return form.workloads.reduce((updated, line) => {
+    const eligibility = getModelEligibility(line.modelKey, preferences);
+    return !eligibility.eligible && eligibility.reason === "preview_excluded"
+      ? editWorkload(updated, selectModel(line, ""), "modelKey") : updated;
+  }, { ...form, preferences });
+}
+
+export function editWorkload(form: CalculatorDraft, line: WorkloadDraft, field: string) {
+  const before = form.workloads.find(item => item.id === line.id);
+  if (!before) return form;
+  const review = reviewForWorkload(form.intake, line.id);
+  // Keep extracted actual usage when the user resolves a previously blank model.
+  if (review && !before.modelKey && (field === "providerId" || field === "modelKey")) {
+    line = { ...line, current: { ...line.current, processingMode: before.current.processingMode, readTokens: before.current.readTokens } };
+  }
+  const next = { ...form, workloads: form.workloads.map(item => item.id === line.id ? line : item) };
+  if (review) next.intake = { ...form.intake, [line.id]: updateIntakeFields(review, before, line, field) };
+  return next;
+}
+
+export function replaceWithIntake(form: CalculatorDraft, extracted: IntakeDraft, confirmed = false) {
+  if (!confirmed && !isBlankDraft(form)) return { kind: "confirmation_required", draft: form } as const;
+  return { kind: "applied", draft: { ...form, ...extracted, example: false } } as const;
 }
 
 export function addWorkload(form: CalculatorDraft, source?: WorkloadDraft): CalculatorDraft {
@@ -160,12 +218,22 @@ export function addWorkload(form: CalculatorDraft, source?: WorkloadDraft): Calc
   const line = source
     ? { ...source, id: newId(), name: source.name ? `${source.name.slice(0, 93)} (copy)` : "", current: { ...source.current } }
     : blankWorkload();
-  return { ...form, workloads: [...form.workloads, line] };
+  const next = { ...form, workloads: [...form.workloads, line] };
+  const review = source && reviewForWorkload(form.intake, source.id);
+  if (source && review) next.intake = { ...form.intake, [line.id]: updateIntakeFields(review, source, line) };
+  return next;
 }
 
 export function removeWorkload(form: CalculatorDraft, id: string): CalculatorDraft {
   if (form.workloads.length <= 1) return form;
-  return { ...form, workloads: form.workloads.filter(line => line.id !== id) };
+  const next = { ...form, workloads: form.workloads.filter(line => line.id !== id) };
+  if (reviewForWorkload(form.intake, id)) {
+    const intake = { ...form.intake };
+    delete intake[id];
+    if (Object.keys(intake).length) next.intake = intake;
+    else delete next.intake;
+  }
+  return next;
 }
 
 type Model = NonNullable<ReturnType<typeof getModelByKey>>;

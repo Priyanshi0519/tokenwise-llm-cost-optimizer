@@ -3,6 +3,8 @@ import { snapshot } from "@/catalogue/snapshot";
 import { getModelByKey } from "@/catalogue/models";
 import type { PreferenceDraft } from "@/calculator/draft";
 import { count, percentage, qualities, strategies, tasks, usd } from "@/calculator/labels";
+import { intakeFields, intakeFieldValue, intakeOriginLabel, reviewForWorkload,
+  type IntakeField, type IntakeReview, type WorkloadProvenance } from "@/calculator/provenance";
 import { pricingMessage, spendingPreview, type EvaluatedLine } from "@/calculator/validation";
 import type { Calculation } from "@/calculator/calculation";
 import { DEFAULT_COMMITMENT_DISCOUNT, ILLUSTRATIVE_EASY_PERCENT, type OptimisedWorkload } from "@/optimisation/types";
@@ -17,7 +19,7 @@ export function PricingDisclosure() {
   );
 }
 
-export function SpendingPanel({ lines, children }: { lines: EvaluatedLine[]; children?: React.ReactNode }) {
+export function SpendingPanel({ lines, intake, children }: { lines: EvaluatedLine[]; intake?: IntakeReview; children?: React.ReactNode }) {
   const summary = spendingPreview(lines);
   return (
     <aside className="calc-summary" aria-labelledby="spending-title">
@@ -40,19 +42,24 @@ export function SpendingPanel({ lines, children }: { lines: EvaluatedLine[]; chi
           <dd>{summary.knownRequests ? count(summary.requests) : "Pending"}</dd></div>
       </dl>
       <ul className="divide-y divide-line border-y border-line">
-        {lines.map(({ line, name, baseline, errors }, index) => (
-          <li key={line.id} className="py-2.5 text-sm">
-            <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5">
-              <span className="min-w-0 max-w-full wrap-anywhere">{name || `Workload ${index + 1}`}</span>
-              <strong className="min-w-0 wrap-anywhere">{baseline?.kind === "success" ? usd(baseline.monthlyTotal) :
-                baseline && baseline.kind !== "invalid_input" ? "Unresolved" : "Check inputs"}</strong>
-            </div>
-            {baseline && baseline.kind !== "success" && baseline.kind !== "invalid_input" &&
-              <p className="mt-1 text-xs text-slate-600">{pricingMessage(baseline)}</p>}
-            {(!baseline || baseline.kind === "invalid_input") &&
-              <p className="mt-1 text-xs text-slate-600">{Object.entries(errors).find(([field]) => field !== "name")?.[1] ?? "Check model and usage fields."}</p>}
-          </li>
-        ))}
+        {lines.map(({ line, name, baseline, errors }, index) => {
+          const review = reviewForWorkload(intake, line.id);
+          const pending = !!review && !review.reviewed;
+          return (
+            <li key={line.id} className="py-2.5 text-sm">
+              <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5">
+                <span className="min-w-0 max-w-full wrap-anywhere">{name || `Workload ${index + 1}`}</span>
+                <strong className="min-w-0 wrap-anywhere">{baseline?.kind === "success" ? usd(baseline.monthlyTotal) :
+                  baseline && baseline.kind !== "invalid_input" ? "Unresolved" : pending ? "Awaiting review" : "Check inputs"}</strong>
+              </div>
+              {baseline && baseline.kind !== "success" && baseline.kind !== "invalid_input" &&
+                <p className="mt-1 text-xs text-slate-600">{pricingMessage(baseline)}</p>}
+              {(!baseline || baseline.kind === "invalid_input") &&
+                <p className="mt-1 text-xs text-slate-600">{Object.entries(errors).find(([field]) => field !== "name")?.[1] ??
+                  (pending ? "Confirm extracted values to see costs." : "Check model and usage fields.")}</p>}
+            </li>
+          );
+        })}
       </ul>
       <div className="mt-4"><PricingDisclosure /></div>
       {children && <div className="mt-5 [&>.action]:w-full">{children}</div>}
@@ -60,12 +67,14 @@ export function SpendingPanel({ lines, children }: { lines: EvaluatedLine[]; chi
   );
 }
 
-function ReviewLine({ entry, index }: { entry: EvaluatedLine; index: number }) {
+function ReviewLine({ entry, index, provenance }: { entry: EvaluatedLine; index: number; provenance?: WorkloadProvenance }) {
   const { line, name, engineInput: input, baseline } = entry;
   if (!input) return null;
   const model = getModelByKey(input.modelKey);
   const a = input.assumptions;
   const actualUsage = input.cache;
+  const toConfirm = (Object.keys(intakeFields) as IntakeField[]).filter(field =>
+    provenance?.fields[field] === "inferred" || provenance?.fields[field] === "defaulted" || provenance?.approximate.some(approximate => approximate === field));
   const assumptions: [string, React.ReactNode][] = [
     ["Task quality", qualities[input.qualityRequirement].label],
     ["Potentially reusable input prefix", percentage(input.repeatedPrefixPercent)],
@@ -101,7 +110,7 @@ function ReviewLine({ entry, index }: { entry: EvaluatedLine; index: number }) {
           <div><dt>Avg. input / output tokens</dt><dd>{count(input.inputTokensPerRequest)} / {count(input.outputTokensPerRequest)}</dd></div>
           <div><dt>Task type</dt><dd>{tasks[input.taskType]}</dd></div>
           <div><dt>Current processing</dt><dd>{input.processingMode === "batch" ? "Batch (all requests)" : "Standard"}</dd></div>
-          <div><dt>Current cache</dt><dd>{actualUsage ? "Reported usage" : "Uncached"}</dd></div>
+          <div><dt>Current cache</dt><dd>{actualUsage ? "Reported usage" : provenance ? "No current cache usage entered" : "Uncached"}</dd></div>
           {actualUsage?.readTokensPerRequest !== undefined && <div><dt>Current cache reads per request</dt><dd>{count(actualUsage.readTokensPerRequest)} tokens</dd></div>}
           {actualUsage?.writeTokensPerRequest !== undefined && <div><dt>Current cache writes per request</dt><dd>{count(actualUsage.writeTokensPerRequest)} tokens</dd></div>}
           {actualUsage?.writeTtlMinutes !== undefined && <div><dt>Current cache-write TTL</dt><dd>{actualUsage.writeTtlMinutes} min</dd></div>}
@@ -110,6 +119,23 @@ function ReviewLine({ entry, index }: { entry: EvaluatedLine; index: number }) {
           {input.schedule && <div><dt>Representative schedule (UTC)</dt><dd><time dateTime={input.schedule.scheduledAt.toISOString()}>{line.scheduledAt.replace("T", " ")}</time></dd></div>}
           {input.schedule && <div><dt>Chinese public holiday</dt><dd>{input.schedule.isChinesePublicHoliday === undefined ? "Unspecified" : input.schedule.isChinesePublicHoliday ? "Yes" : "No"}</dd></div>}
         </dl>
+        {!!toConfirm.length && provenance && <div className="calc-model">
+          <h4 className="font-bold">{provenance.reviewed ? "Confirmed extraction assumptions" : "Extraction assumptions to confirm"}</h4>
+          <ul className="mt-2 space-y-1.5 text-sm">
+            {toConfirm.map(field => {
+              const value = intakeFieldValue(line, field);
+              const basis = field === "monthlyRequests" ? provenance.requestBasis : null;
+              const label = field === "taskType" ? tasks[input.taskType] : field === "providerId" ? model?.providerName :
+                field === "current.processingMode" ? "Standard" : field.endsWith("Percent") || field === "cacheHitRate"
+                  ? percentage(Number(value)) : value;
+              return <li key={field} className="wrap-anywhere">
+                <span className="calc-chip calc-chip-warning mr-2">{intakeOriginLabel(provenance, field)}</span>
+                {intakeFields[field]} · <strong>{label}</strong>
+                {basis && <> from {count(basis.count)} per {basis.basis}, using a 30-day month{basis.basis === "week" ? " and rounding to the nearest request" : ""}.</>}
+              </li>;
+            })}
+          </ul>
+        </div>}
         <Disclosure title="Quality and optimisation assumptions">
           <dl className="calc-dl">
             {assumptions.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -123,7 +149,7 @@ function ReviewLine({ entry, index }: { entry: EvaluatedLine; index: number }) {
   );
 }
 
-export function Review({ lines, preferences }: { lines: EvaluatedLine[]; preferences: PreferenceDraft }) {
+export function Review({ lines, preferences, intake }: { lines: EvaluatedLine[]; preferences: PreferenceDraft; intake?: IntakeReview }) {
   return (
     <>
       <div className="calc-card calc-card-body">
@@ -134,7 +160,8 @@ export function Review({ lines, preferences }: { lines: EvaluatedLine[]; prefere
           <div><dt>Missing scheduling details</dt><dd>{preferences.assumePeak ? "Use peak rates" : "Leave pricing unresolved"}</dd></div>
         </dl>
       </div>
-      {lines.map((entry, index) => <ReviewLine key={entry.line.id} entry={entry} index={index} />)}
+      {lines.map((entry, index) => <ReviewLine key={entry.line.id} entry={entry} index={index}
+        provenance={reviewForWorkload(intake, entry.line.id)} />)}
     </>
   );
 }

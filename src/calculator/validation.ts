@@ -6,6 +6,8 @@ import {
 } from "../optimisation/types";
 import type { PortfolioWorkload } from "../optimisation";
 import { MAX_WORKLOADS, workloadControls, type CalculatorDraft, type PreferenceDraft, type WorkloadDraft } from "./draft";
+import { workloadSchema } from "../cost-engine/workload";
+import { hasUnreviewedIntake, reviewForWorkload } from "./provenance";
 
 type CurrentField = `current.${keyof WorkloadDraft["current"]}`;
 export type Field = keyof WorkloadDraft | CurrentField;
@@ -147,7 +149,7 @@ function mapCurrent(line: WorkloadDraft, errors: FieldErrors): Workload["cache"]
   }
 }
 
-function evaluateLine(line: WorkloadDraft, prefs: PreferenceDraft, pricingOptions: Pick<OptimisationPreferences, "includePreview" | "missingSchedulePolicy">) {
+function evaluateLine(line: WorkloadDraft, prefs: PreferenceDraft, pricingOptions: Pick<OptimisationPreferences, "includePreview" | "missingSchedulePolicy">, allowPricing: boolean) {
   const errors: FieldErrors = {};
   const number = numericFields(errors);
   const name = line.name.trim();
@@ -159,6 +161,8 @@ function evaluateLine(line: WorkloadDraft, prefs: PreferenceDraft, pricingOption
   else if (!getModelEligibility(model.key, pricingOptions).eligible) {
     errors.modelKey = "Select a publicly priced model. Preview models require opt-in.";
   }
+  if (!line.taskType) errors.taskType = "Select the workload's task type.";
+  if (!line.qualityRequirement) errors.qualityRequirement = "Select a quality requirement before calculating.";
   const monthlyRequests = number("monthlyRequests", line.monthlyRequests, { required: true, count: true, message: countMessages.monthlyRequests });
   const inputTokensPerRequest = number("inputTokensPerRequest", line.inputTokensPerRequest, { required: true, count: true, message: countMessages.inputTokensPerRequest });
   const outputTokensPerRequest = number("outputTokensPerRequest", line.outputTokensPerRequest, { required: true, count: true, message: countMessages.outputTokensPerRequest });
@@ -177,9 +181,11 @@ function evaluateLine(line: WorkloadDraft, prefs: PreferenceDraft, pricingOption
     taskType: line.taskType, qualityRequirement: line.qualityRequirement,
     processingMode: line.current.processingMode, cache, schedule,
   };
-  const baseline = Object.keys(errors).length === 0 ? calculateBaselineCost(current, pricingOptions) : null;
-  if (baseline?.kind === "invalid_input") {
-    for (const issue of baseline.issues) {
+  const baseline = allowPricing && Object.keys(errors).length === 0 ? calculateBaselineCost(current, pricingOptions) : null;
+  const issues = baseline?.kind === "invalid_input" ? baseline.issues :
+    !allowPricing && Object.keys(errors).length === 0 ? workloadSchema.safeParse(current).error?.issues : undefined;
+  if (issues) {
+    for (const issue of issues) {
       const path = issue.path.join(".");
       errors[issueFields[path] ?? path as Field] ??= issue.message;
     }
@@ -226,7 +232,8 @@ export function validateDraft(form: CalculatorDraft) {
   const preferences = preferencesSchema.parse({ ...pricingOptions, allowCrossProvider: allowCrossProvider || undefined });
   const seen = new Set<string>();
   const lines = form.workloads.map(line => {
-    const evaluated = evaluateLine(line, form.preferences, pricingOptions);
+    const review = reviewForWorkload(form.intake, line.id);
+    const evaluated = evaluateLine(line, form.preferences, pricingOptions, !review || review.reviewed);
     if (!line.id || seen.has(line.id.trim())) {
       evaluated.errors.id = "Workload identifiers must be unique. Remove or recreate this workload.";
       evaluated.engineInput = null;
@@ -237,9 +244,10 @@ export function validateDraft(form: CalculatorDraft) {
   const formError = lines.length < 1 || lines.length > MAX_WORKLOADS
     ? `Enter between 1 and ${MAX_WORKLOADS} workloads.` : null;
   const ready = !formError && lines.every(line => line.engineInput !== null);
+  const needsConfirmation = hasUnreviewedIntake(form.intake);
   return {
-    lines, formError,
-    submission: ready ? { workloads: lines.flatMap(line => line.engineInput ? [line.engineInput] : []), preferences } : null,
+    lines, formError, canReview: ready, needsConfirmation,
+    submission: ready && !needsConfirmation ? { workloads: lines.flatMap(line => line.engineInput ? [line.engineInput] : []), preferences } : null,
   };
 }
 

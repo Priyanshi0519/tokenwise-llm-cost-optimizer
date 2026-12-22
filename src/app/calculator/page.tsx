@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/layout/site-chrome";
 import { Calculator } from "@/components/calculator/calculator";
+import { liveIntakeAvailable } from "@/ai-intake/live";
 
 export const metadata: Metadata = {
   title: "Calculator",
@@ -17,7 +18,7 @@ export default function CalculatorPage() {
             <h1 className="section-title">Workload calculator</h1>
             <p className="section-intro">Estimate your LLM API costs and compare practical ways to reduce spending across your workloads.</p>
           </div>
-          <Calculator />
+          <Calculator aiAvailable={liveIntakeAvailable()} />
         </div>
       </main>
       <SiteFooter />

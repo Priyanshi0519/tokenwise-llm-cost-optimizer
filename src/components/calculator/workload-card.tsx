@@ -1,11 +1,12 @@
 import { Copy, Layers3, Trash2 } from "lucide-react";
-import { getModelsByProvider, listProviders } from "@/catalogue/models";
+import { getModelByKey, getModelsByProvider, listProviders } from "@/catalogue/models";
 import { getNumericRate } from "@/catalogue/pricing-conditions";
 import { providerIdSchema, taskTypes, type PricingCondition, type ReadonlyData } from "@/catalogue/schemas";
 import { snapshot } from "@/catalogue/snapshot";
 import { activeBands, selectableModels, selectModel, selectProvider, workloadControls, type PreferenceDraft, type WorkloadDraft } from "@/calculator/draft";
 import { count, price, qualities, tasks } from "@/calculator/labels";
-import { pricingMessage, type EvaluatedLine } from "@/calculator/validation";
+import { pricingMessage, type EvaluatedLine, type Field } from "@/calculator/validation";
+import type { WorkloadProvenance } from "@/calculator/provenance";
 import { Disclosure, Fields, fieldId } from "./fields";
 
 const providers = listProviders();
@@ -62,8 +63,8 @@ function ModelInfo({ model }: { model: NonNullable<ReturnType<typeof workloadCon
   );
 }
 
-function Advanced({ line, prefs, fields }: {
-  line: WorkloadDraft; prefs: PreferenceDraft; fields: ReturnType<typeof Fields>;
+function Advanced({ line, prefs, fields, extracted }: {
+  line: WorkloadDraft; prefs: PreferenceDraft; fields: ReturnType<typeof Fields>; extracted: boolean;
 }) {
   const controls = workloadControls(line, prefs);
   return (
@@ -113,7 +114,8 @@ function Advanced({ line, prefs, fields }: {
         <p className="text-sm text-slate-600">Baseline starts with standard uncached usage. Enter discounts already in use to include them in current spend. For mixed standard and batch traffic, create a separate workload for each share.</p>
         {!controls.model && <p className="text-sm text-slate-600">Select a model to see its current usage options.</p>}
         {controls.model && <div className="calc-fields">
-          {controls.batch && fields.select("current.processingMode", "Current request processing", [["standard", "Standard"], ["batch", "Batch"]])}
+          {(controls.batch || extracted) && fields.select("current.processingMode", "Current request processing", controls.batch
+            ? [["standard", "Standard"], ["batch", "Batch"]] : [["standard", "Standard"]])}
           {controls.reads && fields.text("current.readTokens", "Current cache read tokens per request", { mode: "numeric", placeholder: "Optional", help: "Average realised reads, included in average input tokens." })}
           {controls.writes && <>
             {fields.text("current.writeTokens", "Current cache write tokens per request", { mode: "numeric", placeholder: "Optional", help: "Average separately billed writes, included in average input tokens." })}
@@ -131,13 +133,23 @@ function Advanced({ line, prefs, fields }: {
   );
 }
 
-export function WorkloadCard({ evaluation, index, prefs, showErrors, onChange, onDuplicate, onRemove, canAdd, canRemove }: {
+const modelIssueHelp = {
+  unknown_provider: "This provider is outside the pricing catalogue. Select a provider and model to continue.",
+  unknown_model: "We couldn't identify this model. Select the correct model from the catalogue.",
+  ambiguous: "Several catalogue models match. Select the provider and model you use.",
+  preview_excluded: "This is a preview model. Enable previews in portfolio settings, then select the model.",
+  enterprise_contact_sales: "This model requires an enterprise quote. Select a publicly priced model to continue.",
+  missing_standard_prices: "The catalogue is missing standard prices for this model. Select a publicly priced model to continue.",
+} satisfies Record<NonNullable<WorkloadProvenance["modelIssue"]>["reason"], string>;
+
+export function WorkloadCard({ evaluation, index, prefs, provenance, showErrors, onChange, onDuplicate, onRemove, canAdd, canRemove }: {
   evaluation: EvaluatedLine; index: number; prefs: PreferenceDraft; showErrors: boolean;
-  onChange: (line: WorkloadDraft) => void; onDuplicate: () => void; onRemove: () => void;
+  provenance?: WorkloadProvenance;
+  onChange: (line: WorkloadDraft, field: Field) => void; onDuplicate: () => void; onRemove: () => void;
   canAdd: boolean; canRemove: boolean;
 }) {
   const { line, errors, baseline } = evaluation;
-  const fields = Fields({ line, errors: showErrors ? errors : undefined, onChange });
+  const fields = Fields({ line, errors: showErrors ? errors : undefined, onChange, provenance });
   const models = selectableModels(line.providerId, prefs.includePreview);
   const providerModels = line.providerId ? getModelsByProvider(line.providerId) : [];
   const model = models.find(model => model.key === line.modelKey);
@@ -149,6 +161,12 @@ export function WorkloadCard({ evaluation, index, prefs, showErrors, onChange, o
   ].filter(Boolean).join(" ");
   const missingHitRate = Number(line.repeatedPrefixPercent) > 0 && !line.cacheHitRate.trim();
   const title = `Workload ${index + 1}`;
+  const modelIssue = provenance?.modelIssue;
+  const basis = provenance?.requestBasis;
+  const candidates = modelIssue?.candidates.flatMap(key => {
+    const candidate = getModelByKey(key);
+    return candidate ? [`${candidate.providerName} ${candidate.displayName}`] : [];
+  });
   return (
     <section className="calc-card" aria-labelledby={`heading-${line.id}`}>
       <div className="calc-card-heading">
@@ -167,23 +185,30 @@ export function WorkloadCard({ evaluation, index, prefs, showErrors, onChange, o
         <div className="calc-fields">
           {fields.select("providerId", "Provider", [["", "Select provider"], ...providers.map(p => [p.providerId, p.displayName] as const)], {
             required: true,
-            onSelect: value => onChange(selectProvider(line, providerIdSchema.safeParse(value).data ?? "")),
+            onSelect: value => onChange(selectProvider(line, providerIdSchema.safeParse(value).data ?? ""), "providerId"),
           })}
           {fields.select("modelKey", "Current model", [["", "Select model"], ...models.map(m => [m.key, `${m.displayName}${m.availability === "preview" ? " (Preview)" : ""}`] as const)], {
             required: true, disabled: !line.providerId,
             help: availabilityHint || undefined,
-            onSelect: value => onChange(selectModel(line, value)),
+            onSelect: value => onChange(selectModel(line, value), "modelKey"),
           })}
         </div>
+        {modelIssue && <p className="calc-note">
+          <strong>Unresolved model</strong> {modelIssue.model}{modelIssue.provider ? ` (${modelIssue.provider})` : ""}. {modelIssueHelp[modelIssue.reason]}
+          {!!candidates?.length && <> Catalogue matches include {candidates.join(", ")}.</>}
+        </p>}
         {model && <ModelInfo model={model} />}
         <div className="calc-fields calc-usage-fields">
-          {fields.text("monthlyRequests", "Monthly requests", { mode: "numeric", placeholder: "e.g. 100000", required: true })}
+          {fields.text("monthlyRequests", "Monthly requests", { mode: "numeric", placeholder: "e.g. 100000", required: true,
+            help: basis ? `Estimated from ${count(basis.count)} per ${basis.basis} using a 30-day month${basis.basis === "week" ? ", rounded to the nearest request" : ""}.` : undefined })}
           {fields.text("inputTokensPerRequest", "Avg. input tokens / request", { mode: "numeric", placeholder: "e.g. 2000", required: true })}
           {fields.text("outputTokensPerRequest", "Avg. output tokens / request", { mode: "numeric", placeholder: "e.g. 500", required: true, help: "Include billable reasoning tokens." })}
         </div>
         <div className="calc-fields">
-          {fields.select("taskType", "Task type", taskOptions, { required: true })}
-          {fields.select("qualityRequirement", "Quality requirement", qualityOptions, { required: true, help: qualities[line.qualityRequirement].description })}
+          {fields.select("taskType", "Task type", [["", "Select a task type"], ...taskOptions], { required: true })}
+          {fields.select("qualityRequirement", "Quality requirement", [["", "Select a quality requirement"], ...qualityOptions], {
+            required: true, help: line.qualityRequirement ? qualities[line.qualityRequirement].description : undefined,
+          })}
         </div>
         <div className="calc-fields border-t border-line pt-5">
           {fields.text("repeatedPrefixPercent", "Repeated prompt prefix (%)", { mode: "decimal", required: true, slider: true,
@@ -193,7 +218,7 @@ export function WorkloadCard({ evaluation, index, prefs, showErrors, onChange, o
         </div>
         {missingHitRate && <p className="calc-note">Add an expected hit rate under Advanced assumptions to estimate cache savings.</p>}
         {baseline?.kind === "unresolved_pricing" && <p className="calc-note">Pricing unresolved. {pricingMessage(baseline)}</p>}
-        <Advanced line={line} prefs={prefs} fields={fields} />
+        <Advanced line={line} prefs={prefs} fields={fields} extracted={!!provenance} />
       </div>
     </section>
   );

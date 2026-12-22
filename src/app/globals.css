@@ -106,7 +106,7 @@ summary::-webkit-details-marker { display: none; }
 .calc-intro .section-title { @apply mt-0; }
 .calc-intro .section-intro { @apply mt-2.5 max-w-2xl; }
 .calc-mode { @apply mt-6 flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-line bg-white p-1 text-sm font-semibold; }
-.calc-mode > span { @apply flex min-h-9 flex-wrap items-center gap-x-2 rounded-lg px-2.5 py-1.5 text-slate-600; }
+.calc-mode > button { @apply flex min-h-10 cursor-pointer flex-wrap items-center gap-x-2 rounded-lg px-2.5 py-1.5 text-slate-600 hover:bg-surface; }
 .calc-mode .calc-mode-active { @apply bg-mint text-emerald-900; }
 .calc-mode small { @apply text-xs font-medium text-slate-600; }
 .calc-workflow { @apply my-5 border-y border-line py-2 sm:my-6; }

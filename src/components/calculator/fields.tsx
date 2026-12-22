@@ -2,23 +2,29 @@ import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkloadDraft } from "@/calculator/draft";
 import { decimalInputPattern, type Field, type FieldErrors } from "@/calculator/validation";
+import { intakeOriginLabel, optionalIntakeFields, type IntakeField, type WorkloadProvenance } from "@/calculator/provenance";
 
 export const fieldId = (line: WorkloadDraft, field: Field) => `workload-${line.id}-${field}`;
 
-export function Fields({ line, errors, onChange }: {
+export function Fields({ line, errors, onChange, provenance }: {
   line: WorkloadDraft;
   errors?: FieldErrors;
-  onChange: (line: WorkloadDraft) => void;
+  onChange: (line: WorkloadDraft, field: Field) => void;
+  provenance?: WorkloadProvenance;
 }) {
   // Bind ids, values and accessible descriptions once for the workload's controls.
   function props(field: Field, help?: string) {
     const id = fieldId(line, field);
     const error = errors?.[field];
+    const intakeField = field as IntakeField;
+    const source = provenance?.fields[intakeField];
+    const sourceLabel = source && provenance ? intakeOriginLabel(provenance, intakeField) : undefined;
     return {
-      id, error, help,
+      id, error, help, sourceLabel, highlight: !!source && (sourceLabel === "Provided estimate" ||
+        (source !== "provided" && !(source === "missing" && optionalIntakeFields.has(intakeField)))),
       attributes: {
         id, "aria-invalid": !!error,
-        "aria-describedby": [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ") || undefined,
+        "aria-describedby": [sourceLabel && `${id}-source`, help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ") || undefined,
       },
     };
   }
@@ -27,8 +33,8 @@ export function Fields({ line, errors, onChange }: {
       : String(line[field as keyof WorkloadDraft]);
   }
   function update(field: Field, next: string) {
-    if (field.startsWith("current.")) onChange({ ...line, current: { ...line.current, [field.slice(8)]: next } });
-    else onChange({ ...line, [field]: next });
+    if (field.startsWith("current.")) onChange({ ...line, current: { ...line.current, [field.slice(8)]: next } }, field);
+    else onChange({ ...line, [field]: next }, field);
   }
   return {
     text(field: Field, label: string, options: {
@@ -73,12 +79,15 @@ export function Fields({ line, errors, onChange }: {
   };
 }
 
-function FieldFrame({ id, label, help, error, children }: {
-  id: string; label: string; help?: string; error?: string; children: ReactNode;
+function FieldFrame({ id, label, help, error, sourceLabel, highlight, children }: {
+  id: string; label: string; help?: string; error?: string; sourceLabel?: string; highlight?: boolean; children: ReactNode;
 }) {
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="calc-label">{label}</label>
+      <div className="calc-label flex flex-wrap items-center gap-x-2 gap-y-1">
+        <label htmlFor={id}>{label}</label>
+        {sourceLabel && <span id={`${id}-source`} className={highlight ? "calc-chip calc-chip-warning" : "text-xs text-slate-600"}>{sourceLabel}</span>}
+      </div>
       {children}
       {help && <p className="calc-help" id={`${id}-help`}>{help}</p>}
       {error && <p className="calc-error" id={`${id}-error`}>{error}</p>}

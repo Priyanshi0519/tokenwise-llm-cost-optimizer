@@ -44,13 +44,27 @@ Run `npm run dev` and open [the calculator](http://localhost:3000/calculator). E
 
 Run `npm test -- tests/calculator.test.ts tests/calculator-worker.test.ts` for form, integration and worker lifecycle tests. For a browser check, load the example, reload to verify restoration, select **Review workloads**, and calculate. With the 2026-12-21 snapshot, the example costs $900 monthly at standard rates and $675 with the recommended plan. Add a DeepSeek workload with scheduling left blank to exercise partial pricing. Visual verification at 360, 390, 768, 1024 and 1440 px, full keyboard traversal and screen-reader announcements remain open.
 
-### Future AI-assisted entry
+## AI-assisted workload intake
 
-Validate extracted data against a partial intake schema, resolve catalogue keys and put the approved values into the existing editable draft before **Review workloads**. [`draftFromWorkload`](src/calculator/draft.ts) adapts a complete, validated engine workload. For incomplete extraction, reuse its field mappings with `blankWorkload` and leave required values blank for confirmation. Allocate stable workload IDs locally, enforce the same 20-workload limit and reuse replacement confirmation when existing inputs would be overwritten.
+The **AI-assisted** tab shows extraction availability, an example description, and a manual entry option. The production route is fail-closed. `AI_INTAKE_ENABLED=true` still returns `security_unavailable` with valid configuration because Prompt 09 must connect the distributed per-IP rate limiter, global daily request quota, atomic worst-case spending reservations, hard daily spending cap, and provider usage reconciliation. This phase has been tested with mocks. Live extraction and production security verification remain pending.
 
-Track provenance alongside draft values by workload ID and field path. Mark each field as explicitly provided, inferred, defaulted or missing. Editing should mark the changed field as explicitly provided. Keep provenance out of the cost-engine submission. If provenance is saved across reloads, version the storage schema and restore existing drafts without inventing field origins. Persist only approved editable fields and provenance, with raw intake text and service data kept outside the saved draft.
+To prepare a local `.env.local` for the intended Groq free plan, use the server-side variables below and keep the flag off. `.env.example` contains placeholders, and `.env.local` is ignored by Git. The Groq account needs no paid fallback or TokenWise billing configuration for the mocked workflow.
 
-This phase provides a preliminary report for text workloads. The calculator uses the local research snapshot and assumes representative token averages, usage and schedules. Validate quality, latency and provider terms on real traffic. AI-assisted entry, the full results dashboard, lead capture and report sharing are planned for later phases.
+```dotenv
+GROQ_API_KEY=
+GROQ_MODEL=openai/gpt-oss-20b
+AI_INTAKE_ENABLED=false
+```
+
+`POST /api/ai-intake` accepts `application/json` with only a `description` field. The route caps the body at 25,000 bytes and the description at 4,000 UTF-16 code units. The Groq adapter uses native `fetch` on the server with strict schema output. Zod then validates closed objects, evidence and provenance consistency, supported categories, numeric bounds and up to 20 workloads. The catalogue resolves exact identifiers, display names and declared aliases. Unresolved models retain their extracted label for manual selection. See [PROMPTS.md](PROMPTS.md) for the exact prompt, schema, adapter settings and error codes.
+
+The normaliser uses `draftFromWorkload` for complete records and `blankWorkload` for partial records. Missing usage, task and quality stay blank. Suggested prefix and batch percentages are 0%, and missing current processing uses standard mode. The editor identifies provided fields, AI inferences, conversions, defaults and required inputs. Importing over existing inputs requires confirmation. A successful import opens the same editable workload cards and **Review workloads** flow as manual entry. Explicit review confirmation and ordinary calculator validation must both pass before the existing browser worker can calculate. Editing an extracted workload marks the changed fields as user-provided where populated and reopens review for that workload.
+
+Browser storage v2 reads v1 manual drafts and retains stable IDs, editable fields, field origins and confirmation state. When extraction eventually becomes available, its description is sent to Groq. Keep API keys, passwords, customer personal information, confidential prompts and sensitive company data out of the text. The app keeps the description in the intake panel's memory and uses evidence for server-side validation. Browser storage keeps the draft and review metadata, including unresolved model labels while needed for correction. Provider bodies, evidence snippets and the application credential stay outside the saved draft. Closing or cancelling intake or encountering an extraction error leaves the current draft available through manual entry.
+
+Run the mocked provider, route and calculator intake tests with `npm test -- tests/ai-intake.test.ts tests/groq-intake.test.ts tests/ai-intake-route.test.ts`. These tests use fixture descriptions and synthetic credentials. Run `npm test` for the complete suite.
+
+This phase provides a preliminary report for text workloads. The calculator uses the local research snapshot and assumes representative token averages, usage and schedules. Validate quality, latency and provider terms on real traffic. The full results dashboard, lead capture and report sharing are planned for later phases.
 
 ## Pricing and quality catalogue
 

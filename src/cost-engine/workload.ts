@@ -5,6 +5,23 @@ import { cacheWriteTtlSchema, modelKeySchema, taskTypeSchema } from "../catalogu
 
 const count = z.int().nonnegative();
 
+/** Check published token limits when one or both per-request counts are known. */
+export function modelTokenLimitIssues(model: NonNullable<ReturnType<typeof getModelByKey>>, input?: number, output?: number) {
+  const issues: { field: "inputTokensPerRequest" | "outputTokensPerRequest"; message: string }[] = [];
+  const maxInput = getExplicitMaxInputTokens(model);
+  if (maxInput !== null && input !== undefined && input > maxInput) {
+    issues.push({ field: "inputTokensPerRequest", message: `Input exceeds the model's ${maxInput}-token maximum` });
+  }
+  if (model.maxOutputTokens !== null && output !== undefined && output > model.maxOutputTokens) {
+    issues.push({ field: "outputTokensPerRequest", message: `Output exceeds the model's ${model.maxOutputTokens}-token maximum` });
+  }
+  if (model.contextAndTimeConditions.contextType !== "separate_input_output_limits" &&
+      model.contextWindowTokens !== null && (input ?? 0) + (output ?? 0) > model.contextWindowTokens) {
+    issues.push({ field: "inputTokensPerRequest", message: `Total input and output exceed the ${model.contextWindowTokens}-token context window` });
+  }
+  return issues;
+}
+
 /** A homogeneous estimate. Evaluate each pricing band or schedule segment separately. */
 export const workloadSchema = z.strictObject({
   modelKey: modelKeySchema,
@@ -58,17 +75,7 @@ export const workloadSchema = z.strictObject({
     issue(["modelKey"], "Model key does not exist in the pricing snapshot");
     return;
   }
-  const maxInput = getExplicitMaxInputTokens(model);
-  if (maxInput !== null && input > maxInput) {
-    issue(["inputTokensPerRequest"], `Input exceeds the model's ${maxInput}-token maximum`);
-  }
-  if (model.maxOutputTokens !== null && output > model.maxOutputTokens) {
-    issue(["outputTokensPerRequest"], `Output exceeds the model's ${model.maxOutputTokens}-token maximum`);
-  }
-  if (model.contextAndTimeConditions.contextType !== "separate_input_output_limits" &&
-      model.contextWindowTokens !== null && input + output > model.contextWindowTokens) {
-    issue(["inputTokensPerRequest"], `Total input and output exceed the ${model.contextWindowTokens}-token context window`);
-  }
+  for (const { field, message } of modelTokenLimitIssues(model, input, output)) issue([field], message);
 });
 
 export const pricingOptionsSchema = z.strictObject({
