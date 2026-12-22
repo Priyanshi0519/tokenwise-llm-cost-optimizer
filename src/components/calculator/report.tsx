@@ -28,7 +28,7 @@ export function SpendingPanel({ lines, children }: { lines: EvaluatedLine[]; chi
       <div className="calc-spend-amount">
         <p className="text-xs font-semibold text-emerald-900">{summary.complete ? "Estimated monthly spending" : summary.monthly !== null ? "Known monthly subtotal" : "Estimated monthly spending"}</p>
         <p className="mt-1 text-3xl font-bold tracking-tight wrap-anywhere tabular-nums text-emerald-950">
-          {summary.monthly === null ? <span className="text-xl">Awaiting inputs</span> : usd(summary.monthly)}
+          {summary.monthly === null ? <span className="text-xl">{summary.hasUnresolved ? "Pricing unresolved" : "Awaiting inputs"}</span> : usd(summary.monthly)}
         </p>
         {summary.monthly !== null && <p className="mt-1 text-xs text-emerald-900">USD per month</p>}
         {summary.priced > 0 && !summary.complete &&
@@ -44,7 +44,7 @@ export function SpendingPanel({ lines, children }: { lines: EvaluatedLine[]; chi
           <li key={line.id} className="py-2.5 text-sm">
             <div className="flex flex-wrap justify-between gap-x-3 gap-y-0.5">
               <span className="min-w-0 max-w-full wrap-anywhere">{name || `Workload ${index + 1}`}</span>
-              <strong>{baseline?.kind === "success" ? usd(baseline.monthlyTotal) :
+              <strong className="min-w-0 wrap-anywhere">{baseline?.kind === "success" ? usd(baseline.monthlyTotal) :
                 baseline && baseline.kind !== "invalid_input" ? "Unresolved" : "Check inputs"}</strong>
             </div>
             {baseline && baseline.kind !== "success" && baseline.kind !== "invalid_input" &&
@@ -71,8 +71,8 @@ function ReviewLine({ entry, index }: { entry: EvaluatedLine; index: number }) {
     ["Potentially reusable input prefix", percentage(input.repeatedPrefixPercent)],
     ["Batch-eligible requests", percentage(input.batchEligiblePercent)],
     ["Expected cache hit rate", a?.cacheHitRate === undefined ? "Unspecified · no new cache estimate" : percentage(a.cacheHitRate * 100)],
-    ["Easy-request routing", a?.easyRequestPercent === undefined ? `${ILLUSTRATIVE_EASY_PERCENT}% illustration only (engine default)` : percentage(a.easyRequestPercent)],
-    ["Router overhead", a?.monthlyRoutingOverhead === undefined ? "Excluded (engine default)" : `${usd(a.monthlyRoutingOverhead)} / month`],
+    ["Requests eligible for a simpler model", a?.easyRequestPercent === undefined ? `${ILLUSTRATIVE_EASY_PERCENT}% illustration only` : percentage(a.easyRequestPercent)],
+    ["Monthly routing cost", a?.monthlyRoutingOverhead === undefined ? "No cost entered" : usd(a.monthlyRoutingOverhead)],
     ["Contract eligibility", a?.commitmentEligible === undefined ? "Unknown" : a.commitmentEligible ? "User indicated eligible" : "Ineligible"],
     ["Hypothetical contract discount", `${percentage((a?.commitmentDiscount ?? DEFAULT_COMMITMENT_DISCOUNT) * 100)}${a?.commitmentDiscount === undefined ? " (engine default)" : ""}`],
   ];
@@ -92,7 +92,7 @@ function ReviewLine({ entry, index }: { entry: EvaluatedLine; index: number }) {
           <h3 className="text-base font-bold wrap-anywhere">{name || `Workload ${index + 1}`}</h3>
           <p className="mt-0.5 text-sm text-slate-600 wrap-anywhere">{model?.providerName} · {model?.displayName ?? input.modelKey}</p>
         </div>
-        {baseline?.kind === "success" && <strong className="shrink-0 text-sm text-brand-dark">{usd(baseline.monthlyTotal)} / mo</strong>}
+        {baseline?.kind === "success" && <strong className="min-w-0 wrap-anywhere text-sm text-brand-dark">{usd(baseline.monthlyTotal)} / mo</strong>}
       </div>
       <div className="calc-card-body space-y-4">
         <h4 className="text-sm font-bold">Usage inputs</h4>
@@ -100,8 +100,8 @@ function ReviewLine({ entry, index }: { entry: EvaluatedLine; index: number }) {
           <div><dt>Monthly requests</dt><dd>{count(input.monthlyRequests)}</dd></div>
           <div><dt>Avg. input / output tokens</dt><dd>{count(input.inputTokensPerRequest)} / {count(input.outputTokensPerRequest)}</dd></div>
           <div><dt>Task type</dt><dd>{tasks[input.taskType]}</dd></div>
-          <div><dt>Current processing</dt><dd>{input.processingMode === "batch" ? "Batch (all requests)" : "Standard (engine default)"}</dd></div>
-          <div><dt>Current cache</dt><dd>{actualUsage ? "Reported usage" : "Uncached (engine default)"}</dd></div>
+          <div><dt>Current processing</dt><dd>{input.processingMode === "batch" ? "Batch (all requests)" : "Standard"}</dd></div>
+          <div><dt>Current cache</dt><dd>{actualUsage ? "Reported usage" : "Uncached"}</dd></div>
           {actualUsage?.readTokensPerRequest !== undefined && <div><dt>Current cache reads per request</dt><dd>{count(actualUsage.readTokensPerRequest)} tokens</dd></div>}
           {actualUsage?.writeTokensPerRequest !== undefined && <div><dt>Current cache writes per request</dt><dd>{count(actualUsage.writeTokensPerRequest)} tokens</dd></div>}
           {actualUsage?.writeTtlMinutes !== undefined && <div><dt>Current cache-write TTL</dt><dd>{actualUsage.writeTtlMinutes} min</dd></div>}
@@ -129,9 +129,9 @@ export function Review({ lines, preferences }: { lines: EvaluatedLine[]; prefere
       <div className="calc-card calc-card-body">
         <h3 className="flex items-center gap-2 text-sm font-bold"><ClipboardList size={17} className="text-brand-dark" aria-hidden="true" /> Portfolio settings</h3>
         <dl className="calc-dl mt-3">
-          <div><dt>Model switching</dt><dd>{preferences.allowCrossProvider ? "Across providers (enabled)" : "Within provider (engine default)"}</dd></div>
-          <div><dt>Preview models</dt><dd>{preferences.includePreview ? "Included (enabled)" : "Excluded (engine default)"}</dd></div>
-          <div><dt>Missing scheduling details</dt><dd>{preferences.assumePeak ? "Assume peak (enabled)" : "Leave pricing unresolved (engine default)"}</dd></div>
+          <div><dt>Model switching</dt><dd>{preferences.allowCrossProvider ? "Across providers" : "Within the current provider"}</dd></div>
+          <div><dt>Preview models</dt><dd>{preferences.includePreview ? "Included" : "Excluded"}</dd></div>
+          <div><dt>Missing scheduling details</dt><dd>{preferences.assumePeak ? "Use peak rates" : "Leave pricing unresolved"}</dd></div>
         </dl>
       </div>
       {lines.map((entry, index) => <ReviewLine key={entry.line.id} entry={entry} index={index} />)}
@@ -154,9 +154,9 @@ function ResultLine({ line, name }: { line: OptimisedWorkload; name: string }) {
       <div className="calc-card-heading">
         <div className="min-w-0">
           <h3 className="text-base font-bold wrap-anywhere">{name}</h3>
-          <p className="mt-0.5 text-sm text-slate-600">{line.baseline.providerName} · {line.baseline.modelDisplayName}</p>
+          <p className="mt-0.5 text-sm text-slate-600 wrap-anywhere">{line.baseline.providerName} · {line.baseline.modelDisplayName}</p>
         </div>
-        <span className="calc-chip">{percentage(line.savingsPercentage)} savings</span>
+        <span className="calc-chip">{line.savingsPercentage === null ? "Zero baseline cost" : `${percentage(line.savingsPercentage)} savings`}</span>
       </div>
       <div className="calc-card-body space-y-4">
         <dl className="calc-dl">
@@ -192,7 +192,7 @@ function ResultLine({ line, name }: { line: OptimisedWorkload; name: string }) {
           <p className="text-sm text-slate-600">{line.alternativesReason}</p>
           <ul className="divide-y divide-line">
             {line.alternatives.map(a => <li key={a.modelKey} className="py-2 text-sm">
-              <div className="flex flex-wrap justify-between gap-x-3"><strong>{a.modelName}</strong><span>{usd(a.standardMonthlyCost)} / mo</span></div>
+              <div className="flex flex-wrap justify-between gap-x-3 wrap-anywhere"><strong>{a.modelName}</strong><span>{usd(a.standardMonthlyCost)} / mo</span></div>
               <p className="text-xs text-slate-600">{a.provider} · {a.quality.tier} · Standard uncached</p>
             </li>)}
           </ul>
@@ -238,7 +238,7 @@ export function Results({ calculation, entries }: { calculation: Calculation; en
             <div><dt>Annual savings</dt><dd>{usd(totals.annualSavings)}</dd></div>
             {complete && <div><dt>Overall savings</dt><dd>{percentage(totals.savingsPercentage)}</dd></div>}
           </dl>
-          {totals.conditionalCommitmentSavings > 0 && <p className="calc-note mt-4"><strong>Conditional capacity contracts</strong> · {usd(totals.conditionalCommitmentSavings)} in additional monthly savings outside operational totals.</p>}
+          {totals.conditionalCommitmentSavings > 0 && <p className="calc-note mt-4"><strong>Conditional capacity contracts</strong> · {usd(totals.conditionalCommitmentSavings)} in additional monthly savings {complete ? "" : "for priced workloads "}outside operational totals.</p>}
         </>}
         <div className="mt-4"><PricingDisclosure /></div>
       </div>

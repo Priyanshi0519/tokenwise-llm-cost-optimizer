@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import type { WorkloadDraft } from "@/calculator/draft";
-import type { Field, FieldErrors } from "@/calculator/validation";
+import { decimalInputPattern, type Field, type FieldErrors } from "@/calculator/validation";
 
 export const fieldId = (line: WorkloadDraft, field: Field) => `workload-${line.id}-${field}`;
 
@@ -37,7 +37,7 @@ export function Fields({ line, errors, onChange }: {
     } = {}) {
       const { attributes, ...description } = props(field, options.help);
       const rawValue = value(field);
-      const sliderValue = /^\d+(\.\d*)?$/.test(rawValue) && Number(rawValue) <= 100 ? Number(rawValue) : 0;
+      const sliderValue = decimalInputPattern.test(rawValue.trim()) && Number(rawValue) <= 100 ? Number(rawValue) : 0;
       return (
         <FieldFrame label={label} {...description}>
           <input className="calc-control" {...attributes} type={options.type ?? "text"}
@@ -45,7 +45,7 @@ export function Fields({ line, errors, onChange }: {
             required={options.required} placeholder={options.placeholder}
             maxLength={options.maxLength ?? 64} onChange={event => update(field, event.target.value)} />
           {options.slider && <input className="calc-slider" type="range" min="0" max="100" step="any" value={sliderValue}
-            aria-label={`${label} slider`} aria-describedby={attributes["aria-describedby"]}
+            aria-label={`${label} slider`} aria-describedby={attributes["aria-describedby"]} aria-invalid={attributes["aria-invalid"]}
             onChange={event => update(field, event.target.value)} />}
         </FieldFrame>
       );

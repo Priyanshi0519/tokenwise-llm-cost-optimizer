@@ -26,7 +26,17 @@ const countMessages = {
   outputTokensPerRequest: "Enter a valid average output token count.",
 };
 const integerText = /^\d+$/;
-const decimalText = /^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+export const decimalInputPattern = /^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+
+// Check the original text at an integer upper bound, where rounding can hide an excess.
+function exceedsRoundedLimit(text: string, limit: number) {
+  const [coefficient, exponent = "0"] = text.toLowerCase().split("e");
+  const [whole, fraction = ""] = coefficient.split(".");
+  const digits = whole + fraction;
+  const endOfWhole = whole.length + Number(exponent);
+  return Number(digits.slice(0, endOfWhole).padEnd(endOfWhole, "0")) === limit &&
+    /[1-9]/.test(digits.slice(endOfWhole));
+}
 
 function numericFields(errors: FieldErrors) {
   return (field: Field, raw: string, options: {
@@ -35,9 +45,12 @@ function numericFields(errors: FieldErrors) {
     const value = raw.trim();
     if (!value && !options.required) return undefined;
     const parsed = Number(value);
-    if (!(options.count ? integerText : decimalText).test(value) ||
+    const max = options.max ?? Number.MAX_SAFE_INTEGER;
+    if (!(options.count ? integerText : decimalInputPattern).test(value) ||
         (options.count && !Number.isSafeInteger(parsed)) ||
-        !Number.isFinite(parsed) || parsed < (options.min ?? 0) || parsed > (options.max ?? Number.MAX_SAFE_INTEGER)) {
+        !Number.isFinite(parsed) || parsed < (options.min ?? 0) || parsed > max ||
+        (parsed === 0 && /[1-9]/.test(value.split(/[eE]/)[0])) ||
+        (parsed === max && exceedsRoundedLimit(value, max))) {
       errors[field] ??= options.message;
       return undefined;
     }
@@ -59,6 +72,15 @@ export function pricingMessage(failure: Unpriced): string {
     case "enterprise_contact_sales": return "This model has no eligible public standard price. Select another model.";
     case "missing_cache_write_ttl": return "Select the TTL for separately billed cache writes.";
     case "missing_storage_usage": return "Enter both stored tokens and billable hours for current cache storage.";
+    case "unavailable_mode":
+    case "inputCost":
+    case "outputCost": return "The snapshot cannot price this processing mode for the selected model. Check the current processing mode or choose a model with verified rates.";
+    case "no_matching_band":
+    case "ambiguous_bands": return "The snapshot cannot identify a single rate for these inputs. Check the token counts and schedule, or choose another model.";
+    case "cache_and_batch": return "The snapshot cannot price batch and cache usage together for this model. Check how the workload is billed, or select a model with combined pricing.";
+    case "cacheStorageCost": return "The snapshot has no verified cache storage rate for this usage. Check the current storage inputs.";
+    case "cacheReadCost": return "The snapshot has no verified cache read rate for this usage. Check the current cache read inputs.";
+    case "cacheWriteCost": return "The snapshot has no verified cache write rate for this usage. Check the current cache write inputs and duration.";
     default: return "message" in failure ? failure.message : "Select a model from the current pricing snapshot.";
   }
 }
@@ -67,7 +89,10 @@ function mapAssumptions(line: WorkloadDraft, errors: FieldErrors, controls: Retu
   const number = numericFields(errors);
   const rate = (field: "cacheHitRate" | "cacheWriteRate" | "commitmentDiscount") => {
     const value = number(field, line[field], { max: 100, message: "Enter a percentage between 0 and 100." });
-    return value === undefined ? undefined : value / 100;
+    if (value === undefined) return undefined;
+    const ratio = value / 100;
+    if (value > 0 && ratio === 0) errors[field] = "Enter a percentage large enough to represent above zero.";
+    return ratio;
   };
   const stores = !!(line.cacheStoredTokens.trim() || line.cacheStorageHours.trim());
   const storedTokens = number("cacheStoredTokens", line.cacheStoredTokens, {
@@ -159,8 +184,10 @@ function evaluateLine(line: WorkloadDraft, prefs: PreferenceDraft, pricingOption
       errors[issueFields[path] ?? path as Field] ??= issue.message;
     }
   } else if (baseline?.kind === "unsupported_feature") {
-    const field = baseline.reason === "batch" || baseline.reason === "cache_and_batch" ? "current.processingMode"
-      : baseline.reason.startsWith("cache_write") ? "current.writeTokens" : "current.readTokens";
+    const field = ["batch", "cache_and_batch", "inputCost", "outputCost"].includes(baseline.reason) ? "current.processingMode"
+      : baseline.reason === "cacheStorageCost" ? "current.storageHours"
+      : baseline.reason.startsWith("cache_write") || baseline.reason === "cacheWriteCost" || !controls.reads && controls.writes
+        ? "current.writeTokens" : "current.readTokens";
     errors[field] ??= pricingMessage(baseline);
   } else if (baseline?.kind === "unresolved_pricing" && baseline.reason === "missing_cache_write_ttl") {
     errors["current.writeTtl"] = pricingMessage(baseline);
@@ -235,5 +262,6 @@ export function spendingPreview(lines: readonly EvaluatedLine[]) {
       priced++;
     }
   }
-  return { monthly: priced ? monthly : null, priced, requests, knownRequests, complete: priced === lines.length };
+  const hasUnresolved = lines.some(line => line.baseline?.kind === "unresolved_pricing");
+  return { monthly: priced ? monthly : null, priced, requests, knownRequests, hasUnresolved, complete: priced === lines.length };
 }

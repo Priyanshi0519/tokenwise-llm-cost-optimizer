@@ -9,7 +9,14 @@ type CacheChoice = Pick<CostSegment, "cache" | "cacheBasis">;
 const uncached: CacheChoice = { cacheBasis: "none" };
 
 export function allocate(count: number, percent: number) {
-  return percent === 100 ? count : Math.floor(count * percent / 100);
+  if (percent === 100) return count;
+  if (percent === 0 || count === 0) return 0;
+  // Multiply the decimal share exactly before flooring so large safe counts
+  // never give a route or batch more whole requests than the supplied share.
+  const [coefficient, exponent = "0"] = String(percent).split("e");
+  const [whole, fraction = ""] = coefficient.split(".");
+  const decimalPlaces = fraction.length + 2 - Number(exponent);
+  return Number(BigInt(count) * BigInt(whole + fraction) / (BigInt(10) ** BigInt(decimalPlaces)));
 }
 
 export function usesCache(cost: BaselineCost) {

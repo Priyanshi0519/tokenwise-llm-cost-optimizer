@@ -27,11 +27,12 @@ const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFracti
 const integer = new Intl.NumberFormat("en-US");
 
 export function usd(value: number) {
+  if (!Number.isFinite(value)) return "Unavailable";
   if (value > 0 && value < 0.01) return "<$0.01";
   if (value < 0 && value > -0.01) return "−<$0.01";
   return money.format(value);
 }
 
-export const price = (value: number | null) => value === null ? "Unverified" : rate.format(value);
-export const percentage = (value: number | null) => value === null ? "Unavailable" : percent.format(value / 100);
+export const price = (value: number | null) => value === null || !Number.isFinite(value) ? "Unverified" : rate.format(value);
+export const percentage = (value: number | null) => value === null || !Number.isFinite(value) ? "Unavailable" : percent.format(value / 100);
 export const count = (value: number | bigint) => integer.format(value);

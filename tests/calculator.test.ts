@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getModelByKey } from "../src/catalogue/models";
 import { calculateBaselineCost } from "../src/cost-engine";
 import { optimiseWorkload } from "../src/optimisation";
 import { calculatePortfolio, resultForDraft } from "../src/calculator/calculation";
 import {
-  addWorkload, blankWorkload, defaultDraft, draftFromWorkload, exampleDraft, MAX_WORKLOADS,
-  readDraft, removeWorkload, selectModel, selectProvider, selectableModels, serialiseDraft, updatePreferences,
+  addWorkload, blankWorkload, defaultDraft, draftFromWorkload, exampleDraft, isBlankDraft, MAX_WORKLOADS,
+  loadBrowserDraft, readDraft, removeWorkload, saveBrowserDraft, selectModel, selectProvider, selectableModels, serialiseDraft, STORAGE_KEY, updatePreferences,
   type CalculatorDraft, type WorkloadDraft,
 } from "../src/calculator/draft";
 import { pricingMessage, spendingPreview, validateDraft } from "../src/calculator/validation";
@@ -87,6 +87,15 @@ describe("calculator workload editing", () => {
     expect(validateDraft(optedIn).lines[0].baseline?.kind).toBe("success");
     expect(updatePreferences(optedIn, form.preferences).workloads[0].modelKey).toBe("");
   });
+
+  it("requires example replacement confirmation only when a draft has something to replace", () => {
+    const blank = defaultDraft("blank");
+    expect(isBlankDraft(blank)).toBe(true);
+    expect(isBlankDraft(readDraft(serialiseDraft(blank))!)).toBe(true);
+    expect(isBlankDraft(patchLine(blank, { monthlyRequests: "0" }))).toBe(false);
+    expect(isBlankDraft(updatePreferences(blank, { ...blank.preferences, includePreview: true }))).toBe(false);
+    expect(isBlankDraft(addWorkload(blank))).toBe(false);
+  });
 });
 
 describe("calculator validation and mapping", () => {
@@ -113,6 +122,23 @@ describe("calculator validation and mapping", () => {
     });
     expect(submission(patchLine(form, { repeatedPrefixPercent: "40.5", batchEligiblePercent: "0.5" })).workloads[0])
       .toMatchObject({ repeatedPrefixPercent: 40.5, batchEligiblePercent: 0.5 });
+  });
+
+  it("rejects decimals that round down to a limit or underflow to zero", () => {
+    const form = patchLine(exampleDraft(), {
+      repeatedPrefixPercent: "100.000000000000001",
+      easyRequestPercent: "1e-400",
+      cacheHitRate: "5e-324",
+      monthlyRoutingOverhead: "9007199254740991.1",
+    });
+    const evaluation = validateDraft(form);
+    expect(evaluation.lines[0].errors).toMatchObject({
+      repeatedPrefixPercent: expect.any(String), easyRequestPercent: expect.any(String),
+      cacheHitRate: expect.any(String), monthlyRoutingOverhead: expect.any(String),
+    });
+    expect(evaluation.submission).toBeNull();
+    expect(submission(patchLine(exampleDraft(), { batchEligiblePercent: "1.000e2", cacheHitRate: "0e-400" })).workloads[0])
+      .toMatchObject({ batchEligiblePercent: 100, assumptions: { cacheHitRate: 0 } });
   });
 
   it("surfaces engine token limits, context windows and overflow on the corresponding fields", () => {
@@ -179,6 +205,34 @@ describe("calculator validation and mapping", () => {
 });
 
 describe("calculator persistence", () => {
+  it("loads without writing and only saves or clears the calculator key on explicit changes", () => {
+    const form = addWorkload(patchLine(exampleDraft(), { monthlyRequests: "", cacheHitRate: "62.5", stacksWithCache: "yes" }));
+    const storage = {
+      getItem: vi.fn(() => serialiseDraft(form)),
+      setItem: vi.fn<(key: string, value: string) => void>(),
+      removeItem: vi.fn(),
+    };
+    expect(loadBrowserDraft(() => storage)).toEqual({ draft: form, notice: "" });
+    expect(storage.getItem).toHaveBeenCalledExactlyOnceWith(STORAGE_KEY);
+    expect(storage.setItem).not.toHaveBeenCalled();
+    expect(saveBrowserDraft(form, () => storage)).toBe("");
+    expect(storage.setItem).toHaveBeenCalledTimes(1);
+    expect(storage.setItem.mock.calls[0][0]).toBe(STORAGE_KEY);
+    expect(readDraft(storage.setItem.mock.calls[0][1])).toEqual(form);
+    expect(saveBrowserDraft(null, () => storage)).toBe("");
+    expect(storage.removeItem).toHaveBeenCalledExactlyOnceWith(STORAGE_KEY);
+  });
+
+  it("keeps the form usable when storage is blocked and rejects extra fields on write", () => {
+    const unavailable = () => { throw new Error("Blocked"); };
+    expect(loadBrowserDraft(unavailable)).toMatchObject({ notice: expect.stringContaining("unavailable"), draft: { example: false } });
+    expect(saveBrowserDraft(exampleDraft(), unavailable)).toMatch(/could not be saved/);
+    expect(saveBrowserDraft(null, unavailable)).toMatch(/saved copy could not be removed/);
+    const storage = { setItem: vi.fn(), removeItem: vi.fn() };
+    const form = { ...exampleDraft(), extra: "outside the form schema" };
+    expect(saveBrowserDraft(form, () => storage)).toMatch(/could not be saved/);
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
   it("restores editable text (including incomplete values), preferences and stable IDs", () => {
     const form = addWorkload(patchLine(exampleDraft(), { monthlyRequests: "", cacheHitRate: "." }));
     form.preferences.allowCrossProvider = true;
@@ -208,6 +262,30 @@ describe("calculator persistence", () => {
 });
 
 describe("calculator engine integration", () => {
+  it("aggregates multiple priced workloads while preserving zero baselines and safe large counts", () => {
+    const form = exampleDraft();
+    const zero = { ...form.workloads[0], id: "zero-requests", monthlyRequests: "0" };
+    const mixed = { ...form, workloads: [...form.workloads, zero, { ...form.workloads[0], id: "second-priced" }] };
+    expect(calculatePortfolio(submission(mixed))).toMatchObject({
+      classification: "standard_report",
+      result: { kind: "success", totals: { currentMonthlyCost: 1800, operationalMonthlyCost: 1350,
+        monthlySavings: 450, annualSavings: 5400, savingsPercentage: 25 },
+        workloads: [expect.any(Object), { currentMonthlyCost: 0, savingsPercentage: null }, expect.any(Object)],
+      },
+    });
+    const large = patchLine(form, { monthlyRequests: String(Number.MAX_SAFE_INTEGER), inputTokensPerRequest: "1", outputTokensPerRequest: "0", batchEligiblePercent: "45" });
+    const evaluated = validateDraft(large);
+    const current = spendingPreview(evaluated.lines);
+    expect(current.requests).toBe(BigInt(Number.MAX_SAFE_INTEGER));
+    expect(Number.isFinite(current.monthly)).toBe(true);
+    expect(calculatePortfolio(submission(large)).result).toMatchObject({
+      kind: "success", totals: { currentMonthlyCost: current.monthly },
+      workloads: [{ selectedPlan: { segments: [
+        { cost: { processingMode: "standard", monthlyRequests: 4953959590107546 } },
+        { cost: { processingMode: "batch", monthlyRequests: 4053239664633445 } },
+      ] } }],
+    });
+  });
   it("calculates the example from the existing baseline, workload and portfolio APIs", () => {
     const form = exampleDraft();
     const submitted = submission(form);
@@ -239,6 +317,9 @@ describe("calculator engine integration", () => {
     });
     expect(calculatePortfolio(submission({ ...form, workloads: [deepseek] }))).toMatchObject({
       result: { kind: "unresolved", knownTotals: null }, classification: "incomplete",
+    });
+    expect(spendingPreview(validateDraft({ ...form, workloads: [deepseek] }).lines)).toMatchObject({
+      monthly: null, hasUnresolved: true, complete: false,
     });
     const peak = updatePreferences(mixed, { ...form.preferences, assumePeak: true });
     expect(calculatePortfolio(submission(peak)).result.kind).toBe("success");

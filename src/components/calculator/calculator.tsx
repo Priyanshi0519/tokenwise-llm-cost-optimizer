@@ -3,11 +3,12 @@
 import { ArrowLeft, ArrowRight, Check, ChevronDown, FlaskConical, Keyboard, Plus, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
-  addWorkload, defaultDraft, exampleDraft, MAX_WORKLOADS, readDraft, removeWorkload, serialiseDraft, STORAGE_KEY,
+  addWorkload, defaultDraft, exampleDraft, isBlankDraft, loadBrowserDraft, MAX_WORKLOADS, removeWorkload, saveBrowserDraft,
   updatePreferences, workloadControls, type CalculatorDraft, type PreferenceDraft, type WorkloadDraft,
 } from "@/calculator/draft";
-import { calculationFailure, resultForDraft, type CompletedCalculation, type WorkerReply } from "@/calculator/calculation";
+import { resultForDraft, type CompletedCalculation } from "@/calculator/calculation";
 import { validateDraft } from "@/calculator/validation";
+import { createCalculationRunner } from "@/calculator/worker-client";
 import { fieldId } from "./fields";
 import { Results, Review, SpendingPanel } from "./report";
 import { WorkloadCard } from "./workload-card";
@@ -18,19 +19,6 @@ type ConfirmAction = "example" | "reset";
 const subscribe = () => () => {};
 const hydratedSnapshot = () => true;
 const serverSnapshot = () => false;
-
-function loadForm() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const saved = readDraft(raw);
-    return {
-      draft: saved ?? defaultDraft(),
-      notice: raw !== null && !saved ? "The saved draft could not be restored. You can enter new workloads." : "",
-    };
-  } catch {
-    return { draft: defaultDraft(), notice: "Browser storage is unavailable. Changes will last until this page closes." };
-  }
-}
 
 export function Calculator() {
   const hydrated = useSyncExternalStore(subscribe, hydratedSnapshot, serverSnapshot);
@@ -85,7 +73,7 @@ function WorkflowNav({ step }: { step: Step }) {
 }
 
 function CalculatorFlow() {
-  const [initial] = useState(loadForm);
+  const [initial] = useState(loadBrowserDraft);
   const [form, setForm] = useState(initial.draft);
   const [notice, setNotice] = useState(initial.notice);
   const [step, setStep] = useState<Step>("entry");
@@ -95,7 +83,9 @@ function CalculatorFlow() {
   const [runtimeError, setRuntimeError] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const [pendingAction, setPendingAction] = useState<ConfirmAction>("reset");
-  const worker = useRef<Worker | null>(null);
+  const [runner] = useState(() => createCalculationRunner(
+    () => new Worker(new URL("../../calculator/calculator.worker.ts", import.meta.url)),
+  ));
   const confirmDialog = useRef<HTMLDialogElement>(null);
   const stepTitle = useRef<HTMLHeadingElement>(null);
   const headingFocus = useRef(false);
@@ -117,7 +107,7 @@ function CalculatorFlow() {
       pendingField.current = null;
     }
   }, [form]);
-  useEffect(() => () => worker.current?.terminate(), []);
+  useEffect(() => () => runner.cancel(), [runner]);
 
   function goTo(next: Step) {
     if (next !== step) headingFocus.current = true;
@@ -125,9 +115,9 @@ function CalculatorFlow() {
   }
 
   function stop() {
-    worker.current?.terminate();
-    worker.current = null;
+    runner.cancel();
     setWorking(false);
+    setAnnouncement("");
   }
 
   function update(next: CalculatorDraft, resetStorage = false) {
@@ -138,13 +128,7 @@ function CalculatorFlow() {
     setCompleted(null);
     setRuntimeError("");
     if (stale) setAnnouncement("Inputs changed. Previous results have been cleared.");
-    try {
-      if (resetStorage) localStorage.removeItem(STORAGE_KEY);
-      else localStorage.setItem(STORAGE_KEY, serialiseDraft(next));
-      setNotice("");
-    } catch {
-      setNotice("Browser storage is unavailable. Changes will last until this page closes.");
-    }
+    setNotice(saveBrowserDraft(resetStorage ? null : next));
   }
 
   function changeLine(line: WorkloadDraft) {
@@ -155,16 +139,16 @@ function CalculatorFlow() {
     const next = addWorkload(form, source);
     if (next === form) return;
     pendingField.current = fieldId(next.workloads[next.workloads.length - 1], "name");
-    setAnnouncement(source ? "Workload duplicated." : "Workload added.");
     update(next);
+    setAnnouncement(source ? "Workload duplicated." : "Workload added.");
   }
 
   function remove(index: number) {
     const next = removeWorkload(form, form.workloads[index].id);
     if (next === form) return;
     pendingField.current = fieldId(next.workloads[Math.min(index, next.workloads.length - 1)], "name");
-    setAnnouncement("Workload removed.");
     update(next);
+    setAnnouncement("Workload removed.");
   }
 
   function replace(action: ConfirmAction) {
@@ -177,7 +161,7 @@ function CalculatorFlow() {
   }
 
   function confirm(action: ConfirmAction) {
-    if (action === "example" && serialiseDraft(form) === serialiseDraft(defaultDraft(form.workloads[0].id))) {
+    if (action === "example" && isBlankDraft(form)) {
       replace(action);
       return;
     }
@@ -204,34 +188,19 @@ function CalculatorFlow() {
   }
 
   function calculate() {
-    if (!evaluated.submission || worker.current) return;
+    if (!evaluated.submission || runner.running) return;
     setWorking(true);
     setRuntimeError("");
     const source = form;
-    const fail = (message = calculationFailure) => {
-      stop();
+    runner.run(evaluated.submission, calculation => {
+      setWorking(false);
+      setCompleted({ source, calculation });
+      setAnnouncement("Calculation complete.");
+      goTo("results");
+    }, message => {
+      setWorking(false);
       setRuntimeError(message);
-    };
-    try {
-      const active = new Worker(new URL("../../calculator/calculator.worker.ts", import.meta.url));
-      worker.current = active;
-      active.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
-        if (worker.current !== active) return;
-        if ("error" in data) {
-          fail(data.error);
-          return;
-        }
-        stop();
-        setCompleted({ source, calculation: data.calculation });
-        setAnnouncement("Calculation complete.");
-        goTo("results");
-      };
-      active.onerror = () => { if (worker.current === active) fail(); };
-      active.onmessageerror = () => { if (worker.current === active) fail(); };
-      active.postMessage(evaluated.submission);
-    } catch {
-      fail();
-    }
+    });
   }
 
   function edit() {
@@ -255,7 +224,7 @@ function CalculatorFlow() {
       <WorkflowNav step={step} />
       <p role="status" aria-live="polite" className="sr-only">{working ? "Calculating portfolio savings." : announcement}</p>
       {notice && <p className="calc-note mb-4" role="status">{notice}</p>}
-      {form.example && <p className="calc-example mb-4"><FlaskConical size={16} aria-hidden="true" /> Example loaded. You can edit every field.</p>}
+      {form.example && <p className="calc-example mb-4"><FlaskConical className="shrink-0" size={16} aria-hidden="true" /> Started with example data. Estimates use your current inputs.</p>}
       {runtimeError && <p className="calc-error calc-note mb-4" role="alert">{runtimeError}</p>}
       {step === "entry" && (
         <div className="calc-layout">

@@ -101,6 +101,38 @@ export function serialiseDraft(form: CalculatorDraft) {
   return JSON.stringify({ version: VERSION, form });
 }
 
+export function isBlankDraft(form: CalculatorDraft) {
+  if (form.example || form.workloads.length !== 1) return false;
+  const parsed = formSchema.safeParse(form);
+  if (!parsed.success) return false;
+  const blank = defaultDraft(form.workloads[0].id);
+  return JSON.stringify(parsed.data) === JSON.stringify(formSchema.parse(blank));
+}
+
+export function loadBrowserDraft(getStorage: () => Pick<Storage, "getItem"> = () => localStorage) {
+  try {
+    const raw = getStorage().getItem(STORAGE_KEY);
+    const saved = readDraft(raw);
+    return {
+      draft: saved ?? defaultDraft(),
+      notice: raw !== null && !saved ? "The saved draft could not be restored. You can enter new workloads." : "",
+    };
+  } catch {
+    return { draft: defaultDraft(), notice: "The saved draft is unavailable. You can still enter workloads." };
+  }
+}
+
+export function saveBrowserDraft(form: CalculatorDraft | null, getStorage: () => Pick<Storage, "setItem" | "removeItem"> = () => localStorage) {
+  try {
+    const storage = getStorage();
+    if (form === null) storage.removeItem(STORAGE_KEY);
+    else storage.setItem(STORAGE_KEY, serialiseDraft(formSchema.parse(form)));
+    return "";
+  } catch {
+    return form === null ? "The form was cleared, but its saved copy could not be removed." : "This change could not be saved in this browser.";
+  }
+}
+
 export function selectableModels(providerId: WorkloadDraft["providerId"], includePreview: boolean) {
   return getEligibleModels({ includePreview }).filter(model => model.providerId === providerId);
 }
