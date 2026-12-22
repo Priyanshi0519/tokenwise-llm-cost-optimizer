@@ -1,14 +1,10 @@
-import type { GROQ_MODEL, ProviderUsage } from "./providers/groq";
+import { securityConfig } from "../security/config";
+import { createGuard } from "../security/guard";
+import { redisRest } from "../security/redis";
 
-export interface IntakeSecurity {
-  /** Enforce per-IP and global quotas and atomically reserve the worst-case spend before granting access. */
-  reserve(request: Request, limits: { model: typeof GROQ_MODEL; descriptionBytes: number; maxCompletionTokens: number }): Promise<
-    { kind: "rate_limited" | "security_unavailable" } |
-    { kind: "reserved"; reconcile: (usage: ProviderUsage | null) => Promise<void> }
-  >;
-}
+export type { IntakeSecurity } from "../security/guard";
 
-// Prompt 09 must provide a distributed implementation. Missing usage must not release a reservation.
-export function liveIntakeSecurity(): IntakeSecurity | null {
-  return null;
+export function liveIntakeSecurity(env: Record<string, string | undefined>) {
+  const config = securityConfig(env);
+  return config ? createGuard(config, redisRest(config)) : null;
 }

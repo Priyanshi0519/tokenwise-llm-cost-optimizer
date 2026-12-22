@@ -10,12 +10,8 @@ export const PROVIDER_TIMEOUT_MS = 15_000;
 const MAX_PROVIDER_BYTES = 256 * 1024;
 
 export type GroqConfig = { apiKey: string; model: typeof GROQ_MODEL };
-const usageSchema = z.object({
-  prompt_tokens: z.int().nonnegative(),
-  completion_tokens: z.int().nonnegative(),
-  total_tokens: z.int().nonnegative(),
-}).refine(usage => usage.total_tokens === usage.prompt_tokens + usage.completion_tokens);
-export type ProviderUsage = z.infer<typeof usageSchema>;
+// Keep usage untrusted until settlement. Discarding malformed totals here could
+// hide an over-bound prompt or reasoning count from the accounting interlock.
 const envelopeSchema = z.object({ usage: z.unknown().optional(), choices: z.unknown().optional() });
 const metadataSchema = z.object({ finish_reason: z.string().optional(), message: z.object({ refusal: z.unknown().optional() }).nullish() });
 const choiceSchema = z.object({
@@ -25,15 +21,15 @@ const choiceSchema = z.object({
 
 type Failure = "authentication" | "rate_limited" | "network" | "timeout" | "provider_error" |
   "invalid_json" | "missing_content" | "truncated" | "refusal" | "invalid_output";
-export type ProviderResult = { kind: "success"; extraction: Extraction; usage: ProviderUsage | null } |
-  { kind: Failure; usage: ProviderUsage | null };
+export type ProviderResult = { kind: "success"; extraction: Extraction; usage: unknown } |
+  { kind: Failure; usage: unknown; retryAfter?: number };
 
 export async function extractWithGroq(config: GroqConfig, description: string, signal: AbortSignal,
   fetcher: typeof fetch = fetch, timeoutMs = PROVIDER_TIMEOUT_MS): Promise<ProviderResult> {
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), timeoutMs);
   const combined = AbortSignal.any([signal, timeout.signal]);
-  let usage: ProviderUsage | null = null;
+  let usage: unknown = null;
   try {
     const response = await fetcher(endpoint, {
       method: "POST", cache: "no-store", redirect: "error", signal: combined,
@@ -51,7 +47,11 @@ export async function extractWithGroq(config: GroqConfig, description: string, s
     });
     if (!response.ok) {
       void response.body?.cancel().catch(() => {});
-      if (response.status === 429) return { kind: "rate_limited", usage };
+      if (response.status === 429) {
+        const seconds = Number(response.headers.get("retry-after"));
+        return { kind: "rate_limited", usage,
+          retryAfter: Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 86400 ? seconds : undefined };
+      }
       if (response.status === 401 || response.status === 403) return { kind: "authentication", usage };
       return { kind: "provider_error", usage };
     }
@@ -64,7 +64,7 @@ export async function extractWithGroq(config: GroqConfig, description: string, s
       return { kind: "invalid_json", usage };
     }
     const envelope = envelopeSchema.safeParse(body).data;
-    usage = usageSchema.safeParse(envelope?.usage).data ?? null;
+    usage = envelope?.usage ?? null;
     const choice: unknown = Array.isArray(envelope?.choices) ? envelope.choices[0] : null;
     const metadata = metadataSchema.safeParse(choice).data;
     if (metadata?.finish_reason === "length") return { kind: "truncated", usage };

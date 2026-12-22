@@ -4,11 +4,12 @@ import { normaliseExtraction } from "./normalisation";
 import { GROQ_MODEL, MAX_COMPLETION_TOKENS, type GroqConfig, type ProviderResult } from "./providers/groq";
 import { extractionSchema, requestSchema } from "./schema";
 import type { IntakeSecurity } from "./security";
+import { securityEvent, type Denial } from "../security/guard";
 
 export function readGroqConfig(env: Record<string, string | undefined>) {
   if (env.AI_INTAKE_ENABLED !== "true") return { kind: "disabled" } as const;
   const apiKey = env.GROQ_API_KEY?.trim();
-  if (!apiKey || env.GROQ_MODEL !== GROQ_MODEL) return { kind: "unconfigured" } as const;
+  if (!apiKey || !/^[!-~]+$/.test(apiKey) || env.GROQ_MODEL !== GROQ_MODEL) return { kind: "unconfigured" } as const;
   return { kind: "configured", config: { apiKey, model: GROQ_MODEL } } as const;
 }
 
@@ -21,6 +22,7 @@ interface Dependencies {
 const statuses = {
   invalid_input: 400, feature_disabled: 503, security_unavailable: 503, no_workloads_found: 422,
   invalid_extraction: 422, provider_unavailable: 503, rate_limited: 429, timeout: 504, internal_error: 500,
+  request_quota: 429, token_quota: 429, budget_exhausted: 429, provider_quota: 429,
 } satisfies Record<IntakeErrorCode, number>;
 
 function failure(code: IntakeErrorCode, status = statuses[code], headers?: Record<string, string>) {
@@ -32,6 +34,25 @@ function failure(code: IntakeErrorCode, status = statuses[code], headers?: Recor
 export function createIntakeHandler(deps: Dependencies) {
   return async function handle(request: Request) {
     if (request.method !== "POST") return failure("invalid_input", 405, { Allow: "POST" });
+    const configuration = deps.configuration();
+    if (configuration.kind === "disabled") return failure("feature_disabled");
+    if (configuration.kind === "unconfigured") return failure("provider_unavailable");
+
+    const reject = ({ kind, retryAfter }: Denial) => {
+      securityEvent(kind);
+      return failure(kind, statuses[kind], retryAfter ? { "Retry-After": String(retryAfter) } : undefined);
+    };
+    const unavailable = () => reject({ kind: "security_unavailable" });
+    let security: IntakeSecurity;
+    try {
+      const guard = deps.security();
+      if (!guard) return unavailable();
+      security = guard;
+      const denied = await security.ingress(request);
+      if (denied) return reject(denied);
+    } catch {
+      return unavailable();
+    }
     if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
       return failure("invalid_input", 415);
     }
@@ -46,27 +67,34 @@ export function createIntakeHandler(deps: Dependencies) {
     const { description } = parsed.data;
 
     try {
-      const configuration = deps.configuration();
-      if (configuration.kind === "disabled") return failure("feature_disabled");
-      if (configuration.kind === "unconfigured") return failure("provider_unavailable");
-      const security = deps.security();
-      if (!security) return failure("security_unavailable");
       const reservation = await security.reserve(request, {
         model: configuration.config.model, descriptionBytes: new TextEncoder().encode(description).byteLength,
         maxCompletionTokens: MAX_COMPLETION_TOKENS,
       }).catch(() => null);
-      if (!reservation) return failure("security_unavailable");
-      if (reservation.kind !== "reserved") return failure(reservation.kind);
+      if (!reservation) return unavailable();
+      if (reservation.kind !== "reserved") return reject(reservation);
+
+      if (request.signal.aborted) {
+        try { await reservation.cancel(); } catch { return unavailable(); }
+        return failure("provider_unavailable");
+      }
 
       let provider: ProviderResult | undefined;
       try {
-        if (!request.signal.aborted) provider = await deps.extract(configuration.config, description, request.signal);
-      } finally {
-        await reservation.reconcile(provider?.usage ?? null);
+        provider = await deps.extract(configuration.config, description, request.signal);
+      } catch {
+        // Dispatch may have happened even if the adapter throws.
       }
-      if (!provider) return failure("provider_unavailable");
+      try {
+        await reservation.reconcile(provider?.usage ?? null);
+      } catch {
+        return unavailable();
+      }
+      if (!provider) return failure("internal_error");
       switch (provider.kind) {
-        case "rate_limited": case "timeout": return failure(provider.kind);
+        case "rate_limited": return failure("provider_quota", 429,
+          provider.retryAfter ? { "Retry-After": String(provider.retryAfter) } : undefined);
+        case "timeout": securityEvent("timeout"); return failure("timeout");
         case "authentication": case "network": case "provider_error": return failure("provider_unavailable");
         case "success": break;
         default: return failure("invalid_extraction");

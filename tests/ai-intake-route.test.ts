@@ -17,9 +17,9 @@ function fixture(environment: Record<string, string | undefined> = env, security
   const extract = vi.fn<(config: GroqConfig, description: string, signal: AbortSignal) => Promise<ProviderResult>>()
     .mockResolvedValue({ kind: "success", extraction: { workloads: [workload()] }, usage });
   const reconcile = vi.fn(async () => {});
-  const reserve = vi.fn<IntakeSecurity["reserve"]>().mockResolvedValue({ kind: "reserved", reconcile });
+  const reserve = vi.fn<IntakeSecurity["reserve"]>().mockResolvedValue({ kind: "reserved", reconcile, cancel: vi.fn() });
   const handle = createIntakeHandler({ configuration: () => readGroqConfig(environment),
-    security: securityEnabled ? () => ({ reserve }) : liveIntakeSecurity, extract });
+    security: securityEnabled ? () => ({ reserve, ingress: async () => null }) : () => liveIntakeSecurity(environment), extract });
   return { handle, extract, reserve, reconcile };
 }
 
