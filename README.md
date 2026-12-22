@@ -32,6 +32,19 @@ npm run build
 
 Use `npm run test:watch` to run Vitest in watch mode.
 
+## Manual workload calculator
+
+Run `npm run dev` and open [the calculator](http://localhost:3000/calculator). Enter one workload per model, service mode and pricing band, or choose **Load example** to start with an editable code review workload. Each workload includes its provider, model, monthly requests, average input and billable output tokens, task, quality requirement, reusable-prefix share and batch-eligible share. Add, duplicate or remove workloads independently, up to 20. Replacing existing inputs with the example or clearing the calculator requires confirmation.
+
+- **Current spending** uses standard uncached usage by default. Open **Current usage** on a workload to enter existing batch or realised cache usage where the catalogue supports it. Represent mixed current standard and batch traffic as separate workloads.
+- **Advanced assumptions** cover expected cache hits, writes, TTL and storage, eligible easy-request share and routing overhead, and a hypothetical capacity contract. Time-dependent models can use a representative UTC schedule and verified Chinese public holiday status. **Advanced portfolio settings** enable cross-provider comparisons, previews and conservative peak pricing where relevant.
+- **Review workloads** checks counts, model limits and assumptions before calculation. Incomplete prices can proceed as a partial portfolio. The spending preview and results label known subtotals and identify unresolved workloads. The optimiser runs in a browser worker on explicit submission. The results show operational savings, per-workload plans and alternatives, plus separate conditional routing and commitment scenarios.
+- The calculator saves editable inputs and preferences in versioned browser storage, including incomplete fields and workload IDs. Reloading returns to entry with the saved draft. Clearing removes the saved draft. Editing clears previous results, and reloads require recalculation.
+
+Run `npm test -- tests/calculator.test.ts` for form and integration tests. For a manual check, load the example, reload to verify restoration, select **Review workloads**, and calculate. With the 2026-12-21 snapshot, the example costs $900 monthly at standard rates and $675 with the recommended plan. Try editing a count to exceed a model limit, or add a DeepSeek workload with scheduling left blank to exercise partial pricing.
+
+This phase provides a preliminary report for text workloads. The calculator uses the local research snapshot and assumes representative token averages, usage and schedules. Validate quality, latency and provider terms on real traffic. AI-assisted entry, the full results dashboard, lead capture and report sharing are planned for later phases.
+
 ## Pricing and quality catalogue
 
 The 2026-12-21 research snapshot covers 21 models across seven providers. The raw pricing and quality datasets live in `src/data/`. Zod schemas and cross-dataset checks in `src/catalogue/` validate the records before the model and quality lookup modules expose them. Records use the case-sensitive composite key `providerId:modelId` so direct and hosted models keep their own prices and evidence. The source references, methodology and workbook live alongside the JSON. [Pricing sources](src/data/PRICING_SOURCES.md) · [Quality tiers](src/data/MODEL_TIERS.md) · [Research workbook](src/data/model_pricing_research.xlsx)

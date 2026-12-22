@@ -1,0 +1,286 @@
+import { describe, expect, it } from "vitest";
+import { getModelByKey } from "../src/catalogue/models";
+import { calculateBaselineCost } from "../src/cost-engine";
+import { optimiseWorkload } from "../src/optimisation";
+import { calculatePortfolio, resultForDraft } from "../src/calculator/calculation";
+import {
+  addWorkload, blankWorkload, defaultDraft, draftFromWorkload, exampleDraft, MAX_WORKLOADS,
+  readDraft, removeWorkload, selectModel, selectProvider, selectableModels, serialiseDraft, updatePreferences,
+  type CalculatorDraft, type WorkloadDraft,
+} from "../src/calculator/draft";
+import { pricingMessage, spendingPreview, validateDraft } from "../src/calculator/validation";
+
+function patchLine(form: CalculatorDraft, data: Partial<WorkloadDraft>): CalculatorDraft {
+  return { ...form, workloads: [{ ...form.workloads[0], ...data }, ...form.workloads.slice(1)] };
+}
+
+function submission(form: CalculatorDraft) {
+  const { submission, lines } = validateDraft(form);
+  if (!submission) throw new Error(JSON.stringify(lines.map(line => line.errors)));
+  return submission;
+}
+
+describe("calculator workload editing", () => {
+  it("starts with an editable workload and standard uncached usage", () => {
+    const form = defaultDraft("initial");
+    expect(form).toMatchObject({
+      workloads: [{ id: "initial", name: "", modelKey: "", monthlyRequests: "", repeatedPrefixPercent: "0",
+        batchEligiblePercent: "0", current: { processingMode: "standard", readTokens: "" },
+      }],
+      preferences: { allowCrossProvider: false, includePreview: false, assumePeak: false },
+    });
+    expect(validateDraft(form).submission).toBeNull();
+  });
+
+  it("filters selectable models by provider, public eligibility and preview opt-in", () => {
+    expect(selectableModels("", false)).toEqual([]);
+    expect(selectableModels("openai", false)).toHaveLength(3);
+    expect(selectableModels("groq", false)).toHaveLength(2);
+    expect(selectableModels("groq", true).map(model => model.availability)).toContain("preview");
+    expect(selectableModels("groq", true).map(model => model.availability)).not.toContain("enterprise_contact_sales");
+  });
+
+  it("clears incompatible selections and model-specific usage when changing providers", () => {
+    const line = { ...exampleDraft().workloads[0], cacheWriteTtl: "5", cacheHitRate: "70" };
+    expect(selectProvider(line, "openai")).toBe(line);
+    expect(selectProvider(line, "anthropic")).toMatchObject({
+      providerId: "anthropic", modelKey: "", cacheWriteTtl: "", cacheHitRate: "70", name: line.name, id: line.id,
+    });
+    expect(selectModel(line, "openai:gpt-6-luna").id).toBe(line.id);
+  });
+
+  it("adds, duplicates and removes independent workloads with stable unique IDs", () => {
+    const start = exampleDraft();
+    const original = start.workloads[0];
+    const expanded = addWorkload(addWorkload(start), original);
+    const [, added, duplicate] = expanded.workloads;
+    expect(new Set(expanded.workloads.map(line => line.id)).size).toBe(3);
+    expect(added).toMatchObject({ name: "", providerId: "", monthlyRequests: "" });
+    expect(duplicate).toMatchObject({ name: "Code review assistant (copy)", modelKey: original.modelKey, current: original.current });
+    expect(duplicate.current).not.toBe(original.current);
+    duplicate.current.readTokens = "42";
+    expect(original.current.readTokens).toBe("");
+    expect(removeWorkload(expanded, added.id).workloads.map(line => line.id)).toEqual([original.id, duplicate.id]);
+    expect(removeWorkload(start, original.id)).toBe(start);
+  });
+
+  it("enforces the same maximum for adding, duplicating and submitting", () => {
+    let form = exampleDraft();
+    for (let index = 1; index < MAX_WORKLOADS; index++) form = addWorkload(form);
+    expect(form.workloads).toHaveLength(MAX_WORKLOADS);
+    expect(addWorkload(form)).toBe(form);
+    expect(addWorkload(form, form.workloads[0])).toBe(form);
+    expect(validateDraft({ ...form, workloads: [...form.workloads, blankWorkload()] }).formError).toContain(String(MAX_WORKLOADS));
+  });
+
+  it("rejects duplicate identifiers and mismatched model providers", () => {
+    const form = exampleDraft();
+    expect(validateDraft({ ...form, workloads: [...form.workloads, ...form.workloads] }).lines[1].errors.id).toMatch(/unique/);
+    expect(validateDraft(patchLine(form, { providerId: "groq" })).lines[0].errors.modelKey).toMatch(/provider/);
+  });
+
+  it("requires preview opt-in for form validation and clears the model when previews are disabled", () => {
+    const form = patchLine(exampleDraft(), { providerId: "groq", modelKey: "groq:qwen/qwen3.8-27b" });
+    expect(validateDraft(form).lines[0].errors.modelKey).toMatch(/opt-in/);
+    const optedIn = updatePreferences(form, { ...form.preferences, includePreview: true });
+    expect(submission(optedIn).preferences.includePreview).toBe(true);
+    expect(validateDraft(optedIn).lines[0].baseline?.kind).toBe("success");
+    expect(updatePreferences(optedIn, form.preferences).workloads[0].modelKey).toBe("");
+  });
+});
+
+describe("calculator validation and mapping", () => {
+  it.each(["-1", "1.5", "NaN", "1e3", "9007199254740992", ""])("rejects an invalid monthly request count %j", monthlyRequests => {
+    const form = patchLine(exampleDraft(), { monthlyRequests });
+    expect(validateDraft(form).lines[0].errors.monthlyRequests).toBe("Enter a valid monthly request count.");
+    expect(validateDraft(form).submission).toBeNull();
+  });
+
+  it("keeps empty, invalid and zero token fields distinct", () => {
+    const form = exampleDraft();
+    expect(validateDraft(patchLine(form, { inputTokensPerRequest: "" })).lines[0].errors.inputTokensPerRequest).toMatch(/valid/);
+    expect(validateDraft(patchLine(form, { outputTokensPerRequest: "-5" })).lines[0].errors.outputTokensPerRequest).toMatch(/valid/);
+    const zero = submission(patchLine(form, { monthlyRequests: "0", inputTokensPerRequest: "0", outputTokensPerRequest: "0" }));
+    expect(zero.workloads[0]).toMatchObject({ monthlyRequests: 0, inputTokensPerRequest: 0, outputTokensPerRequest: 0 });
+    expect(calculatePortfolio(zero).result).toMatchObject({ kind: "success", totals: { savingsPercentage: null, monthlySavings: 0 } });
+  });
+
+  it("rejects invalid percentages individually and keeps fractional percentages", () => {
+    const form = patchLine(exampleDraft(), { repeatedPrefixPercent: "101", batchEligiblePercent: "-0.5", cacheHitRate: " " });
+    expect(validateDraft(form).lines[0].errors).toMatchObject({
+      repeatedPrefixPercent: "Enter a percentage between 0 and 100.",
+      batchEligiblePercent: "Enter a percentage between 0 and 100.",
+    });
+    expect(submission(patchLine(form, { repeatedPrefixPercent: "40.5", batchEligiblePercent: "0.5" })).workloads[0])
+      .toMatchObject({ repeatedPrefixPercent: 40.5, batchEligiblePercent: 0.5 });
+  });
+
+  it("surfaces engine token limits, context windows and overflow on the corresponding fields", () => {
+    const form = exampleDraft();
+    const model = getModelByKey(form.workloads[0].modelKey)!;
+    expect(validateDraft(patchLine(form, { outputTokensPerRequest: String(model.maxOutputTokens! + 1) })).lines[0].errors.outputTokensPerRequest).toMatch(/maximum/);
+    const context = patchLine(form, { modelKey: "openai:gpt-6-luna" });
+    const luna = getModelByKey(context.workloads[0].modelKey)!;
+    expect(validateDraft(patchLine(context, { inputTokensPerRequest: String(luna.contextWindowTokens), outputTokensPerRequest: "1" })).lines[0].errors.inputTokensPerRequest).toMatch(/context/);
+    expect(validateDraft(patchLine(form, { monthlyRequests: String(Number.MAX_SAFE_INTEGER) })).lines[0].errors.inputTokensPerRequest).toMatch(/safe integer/);
+  });
+
+  it("keeps observed usage separate from mapped optimisation assumptions", () => {
+    let form = patchLine(exampleDraft(), {
+      repeatedPrefixPercent: "55", cacheHitRate: "62.5", cacheWriteRate: "12.5", cacheWriteTtl: "5",
+      easyRequestPercent: "38.5", monthlyRoutingOverhead: "25.50", commitmentEligible: "yes", commitmentDiscount: "18",
+      stacksWithCache: "yes", stacksWithBatch: "no", scheduledAt: "2026-12-21T07:30", isChinesePublicHoliday: "no",
+    });
+    form = patchLine(form, { current: { ...form.workloads[0].current, processingMode: "batch", readTokens: "32" } });
+    form = updatePreferences(form, { allowCrossProvider: true, includePreview: true, assumePeak: true });
+    const mapped = submission(form);
+    expect(mapped.preferences).toMatchObject({ allowCrossProvider: true, includePreview: true, missingSchedulePolicy: "assume_peak" });
+    const input = mapped.workloads[0];
+    expect(input).toMatchObject({
+      modelKey: "openai:gpt-6.2-sol", monthlyRequests: 100_000, inputTokensPerRequest: 2_000, outputTokensPerRequest: 500,
+      taskType: "code_generation", qualityRequirement: "must_stay_frontier",
+      processingMode: "batch", cache: { readTokensPerRequest: 32 },
+      schedule: { scheduledAt: new Date("2026-12-21T07:30Z"), isChinesePublicHoliday: false },
+      assumptions: {
+        cacheHitRate: 0.625, cacheWriteRate: 0.125, cacheWriteTtlMinutes: 5,
+        easyRequestPercent: 38.5, monthlyRoutingOverhead: 25.5, commitmentEligible: true,
+        commitmentDiscount: 0.18, stacksWithCache: true, stacksWithBatch: false,
+      },
+    });
+    expect(draftFromWorkload(input, "Restored").scheduledAt).toBe("2026-12-21T07:30");
+  });
+
+  it("maps proposed and existing storage independently and requires both fields when storage is declared", () => {
+    const form = patchLine(exampleDraft(), {
+      providerId: "google", modelKey: "google:gemini-3.5-flash-lite", cacheStoredTokens: "3000",
+    });
+    expect(validateDraft(form).lines[0].errors.cacheStorageHours).toMatch(/duration/);
+    const current = { ...form.workloads[0].current, storedTokens: "2000" };
+    expect(validateDraft(patchLine(form, { current })).lines[0].errors["current.storageHours"]).toMatch(/duration/);
+    expect(submission(patchLine(form, { cacheStorageHours: "7.5", current: { ...current, storageHours: "5.5" } })).workloads[0])
+      .toMatchObject({ cache: { storage: { storedTokens: 2000, billableHours: 5.5 } }, assumptions: { cacheStorage: { storedTokens: 3000, billableHours: 7.5 } } });
+  });
+
+  it("rejects overlapping cache-hit and write assumptions and invalid working modes", () => {
+    const form = exampleDraft();
+    expect(validateDraft(patchLine(form, { cacheHitRate: "80", cacheWriteRate: "40" })).lines[0].errors.cacheWriteRate).toMatch(/disjoint/);
+    const current = { ...form.workloads[0].current, processingMode: "batch" as const, readTokens: "50" };
+    const groq = patchLine(form, { providerId: "groq", modelKey: "groq:openai/gpt-oss-120b", current });
+    expect(validateDraft(groq).lines[0].errors["current.processingMode"]).toBeTruthy();
+  });
+
+  it("does not fill unprovided cache, routing or contract assumptions", () => {
+    const input = submission(patchLine(exampleDraft(), { repeatedPrefixPercent: "80" })).workloads[0];
+    expect(input.assumptions?.cacheHitRate).toBeUndefined();
+    expect(input.assumptions?.easyRequestPercent).toBeUndefined();
+    expect(input.assumptions?.commitmentDiscount).toBeUndefined();
+    expect(input.assumptions?.stacksWithBatch).toBeUndefined();
+  });
+});
+
+describe("calculator persistence", () => {
+  it("restores editable text (including incomplete values), preferences and stable IDs", () => {
+    const form = addWorkload(patchLine(exampleDraft(), { monthlyRequests: "", cacheHitRate: "." }));
+    form.preferences.allowCrossProvider = true;
+    expect(readDraft(serialiseDraft(form))).toEqual(form);
+  });
+
+  it.each([null, "{", "{}", '{"version":1,"form":{"workloads":[]}}', '{"version":2}'])("rejects corrupt or mismatched data %j", raw => {
+    expect(readDraft(raw)).toBeNull();
+  });
+
+  it("rejects over-limit or duplicate persisted drafts and never serialises results", () => {
+    const form = exampleDraft();
+    expect(readDraft(serialiseDraft({ ...form, workloads: [...form.workloads, ...form.workloads] }))).toBeNull();
+    const persisted = JSON.parse(serialiseDraft(form));
+    expect(Object.keys(persisted)).toEqual(["version", "form"]);
+    expect(Object.keys(persisted.form)).toEqual(["workloads", "preferences", "example"]);
+  });
+
+  it("reset creates a fresh blank workload and restores default preferences", () => {
+    const old = exampleDraft();
+    const reset = defaultDraft();
+    expect(reset.workloads[0].id).not.toBe(old.workloads[0].id);
+    expect(reset.example).toBe(false);
+    expect(reset.workloads[0].name).toBe("");
+    expect(reset.preferences).toEqual({ allowCrossProvider: false, includePreview: false, assumePeak: false });
+  });
+});
+
+describe("calculator engine integration", () => {
+  it("calculates the example from the existing baseline, workload and portfolio APIs", () => {
+    const form = exampleDraft();
+    const submitted = submission(form);
+    const [{ assumptions, id, repeatedPrefixPercent, batchEligiblePercent, ...observed }] = submitted.workloads;
+    const baseline = calculateBaselineCost({ ...observed, processingMode: "standard" });
+    expect(baseline).toMatchObject({ kind: "success", monthlyTotal: 900 });
+    const line = optimiseWorkload({ ...observed, id, repeatedPrefixPercent, batchEligiblePercent }, submitted.preferences, assumptions);
+    const { result, classification } = calculatePortfolio(submitted);
+    expect(result).toMatchObject({
+      kind: "success", workloads: [line], totals: { currentMonthlyCost: 900, operationalMonthlyCost: 675, monthlySavings: 225,
+        annualSavings: 2700, savingsPercentage: 25, conditionalCommitmentSavings: 90,
+      },
+    });
+    expect(classification).toBe("standard_report");
+  });
+
+  it("keeps unresolved pricing and known spending separate until schedule details are supplied", () => {
+    const form = exampleDraft();
+    const deepseek = {
+      ...form.workloads[0], id: "time", name: "Scheduled workload", providerId: "deepseek" as const, modelKey: "deepseek:deepseek-v4-pro",
+    };
+    const mixed = { ...form, workloads: [...form.workloads, deepseek] };
+    const evaluation = validateDraft(mixed);
+    const unresolved = evaluation.lines[1].baseline;
+    expect(unresolved?.kind === "unresolved_pricing" && pricingMessage(unresolved)).toMatch(/scheduling/);
+    expect(spendingPreview(evaluation.lines)).toMatchObject({ monthly: 900, requests: BigInt(200000), priced: 1, complete: false });
+    expect(calculatePortfolio(submission(mixed))).toMatchObject({
+      result: { kind: "partial", unresolvedIds: ["time"], knownTotals: { currentMonthlyCost: 900 } }, classification: "incomplete",
+    });
+    expect(calculatePortfolio(submission({ ...form, workloads: [deepseek] }))).toMatchObject({
+      result: { kind: "unresolved", knownTotals: null }, classification: "incomplete",
+    });
+    const peak = updatePreferences(mixed, { ...form.preferences, assumePeak: true });
+    expect(calculatePortfolio(submission(peak)).result.kind).toBe("success");
+  });
+
+  it("prices the explicit UTC schedule and validates invalid schedule text", () => {
+    const form = patchLine(exampleDraft(), {
+      providerId: "deepseek", modelKey: "deepseek:deepseek-v4-pro",
+      scheduledAt: "2026-12-21T03:00", isChinesePublicHoliday: "no",
+    });
+    expect(validateDraft(form).lines[0].baseline).toMatchObject({ kind: "success", pricingBand: { bandId: "peak" } });
+    expect(validateDraft(patchLine(form, { scheduledAt: "2026-02-30T01:00" })).lines[0].errors.scheduledAt).toMatch(/valid/);
+  });
+
+  it("keeps conditional routing and hypothetical contracts outside operational totals and CTA classification", () => {
+    const draft = patchLine(exampleDraft(), { taskType: "chat", qualityRequirement: "must_stay_frontier",
+      monthlyRequests: "10000", batchEligiblePercent: "0", commitmentDiscount: "99",
+    });
+    const calculation = calculatePortfolio(submission(draft));
+    expect(calculation).toMatchObject({ classification: "low_savings_price_alert", result: {
+      kind: "success", totals: { monthlySavings: 0 }, workloads: [{ conditionalRouting: null }],
+    } });
+    const high = patchLine(exampleDraft(), { monthlyRequests: "1000000" });
+    expect(calculatePortfolio(submission(high)).classification).toBe("meterline_consultation");
+    const mixed = patchLine(exampleDraft(), { taskType: "chat", qualityRequirement: "good_enough_is_fine", batchEligiblePercent: "0" });
+    const { result } = calculatePortfolio(submission(updatePreferences(mixed, { ...mixed.preferences, allowCrossProvider: true })));
+    expect(result.kind).toBe("success");
+    if (result.kind !== "success") return;
+    const line = result.workloads[0];
+    expect(line.kind).toBe("success");
+    if (line.kind !== "success") return;
+    expect(line.selectedPlan.routing).toBeNull();
+    expect(line.conditionalRouting?.routing?.illustrative).toBe(true);
+    expect(result.totals.monthlySavings).toBe(line.monthlySavings);
+    expect(result.totals.conditionalCommitmentSavings).toBeGreaterThan(0);
+  });
+
+  it("only displays results calculated for the unchanged draft", () => {
+    const form = exampleDraft();
+    const calculation = calculatePortfolio(submission(form));
+    expect(resultForDraft({ source: form, calculation }, form)).toBe(calculation);
+    expect(resultForDraft({ source: form, calculation }, patchLine(form, { monthlyRequests: "140000" }))).toBeNull();
+    expect(resultForDraft({ source: form, calculation }, readDraft(serialiseDraft(form))!)).toBeNull();
+  });
+});

@@ -1,0 +1,216 @@
+import { z } from "zod";
+import { getEligibleModels, getModelByKey, getModelEligibility } from "../catalogue/models";
+import { getActivePricingBands } from "../catalogue/pricing-conditions";
+import { qualityRequirementSchema } from "../catalogue/quality";
+import { providerIdSchema, taskTypeSchema } from "../catalogue/schemas";
+import { snapshot } from "../catalogue/snapshot";
+import type { PortfolioWorkload } from "../optimisation";
+
+export const MAX_WORKLOADS = 20;
+export const STORAGE_KEY = "tokenwise.calculator";
+const VERSION = 1;
+const numericText = z.string().max(64);
+const optionalChoice = z.enum(["", "yes", "no"]);
+
+const currentUsageSchema = z.strictObject({
+  processingMode: z.enum(["standard", "batch"]),
+  readTokens: numericText,
+  writeTokens: numericText,
+  writeTtl: numericText,
+  storedTokens: numericText,
+  storageHours: numericText,
+});
+const workloadDraftSchema = z.strictObject({
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/),
+  name: z.string().max(100),
+  providerId: z.union([providerIdSchema, z.literal("")]),
+  modelKey: z.string().max(200),
+  monthlyRequests: numericText,
+  inputTokensPerRequest: numericText,
+  outputTokensPerRequest: numericText,
+  taskType: taskTypeSchema,
+  qualityRequirement: qualityRequirementSchema,
+  repeatedPrefixPercent: numericText,
+  batchEligiblePercent: numericText,
+  cacheHitRate: numericText,
+  cacheWriteRate: numericText,
+  cacheWriteTtl: numericText,
+  cacheStoredTokens: numericText,
+  cacheStorageHours: numericText,
+  easyRequestPercent: numericText,
+  monthlyRoutingOverhead: numericText,
+  commitmentEligible: optionalChoice,
+  commitmentDiscount: numericText,
+  stacksWithBatch: optionalChoice,
+  stacksWithCache: optionalChoice,
+  scheduledAt: z.string().max(30),
+  isChinesePublicHoliday: optionalChoice,
+  current: currentUsageSchema,
+});
+const preferenceDraftSchema = z.strictObject({
+  allowCrossProvider: z.boolean(),
+  includePreview: z.boolean(),
+  assumePeak: z.boolean(),
+});
+const formSchema = z.strictObject({
+  workloads: z.array(workloadDraftSchema).min(1).max(MAX_WORKLOADS),
+  preferences: preferenceDraftSchema,
+  example: z.boolean(),
+}).refine(form => new Set(form.workloads.map(line => line.id)).size === form.workloads.length);
+const storedSchema = z.strictObject({ version: z.literal(VERSION), form: formSchema });
+
+export type WorkloadDraft = z.infer<typeof workloadDraftSchema>;
+export type PreferenceDraft = z.infer<typeof preferenceDraftSchema>;
+export type CalculatorDraft = z.infer<typeof formSchema>;
+
+const newId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join("-");
+const defaultCurrent = () => ({
+  processingMode: "standard" as const, readTokens: "", writeTokens: "", writeTtl: "",
+  storedTokens: "", storageHours: "",
+});
+const modelSpecific = () => ({
+  current: defaultCurrent(), scheduledAt: "", isChinesePublicHoliday: "" as const,
+  cacheWriteRate: "", cacheWriteTtl: "", cacheStoredTokens: "", cacheStorageHours: "",
+});
+
+export function blankWorkload(id = newId()): WorkloadDraft {
+  return {
+    id, name: "", providerId: "", modelKey: "", monthlyRequests: "",
+    inputTokensPerRequest: "", outputTokensPerRequest: "", taskType: "chat",
+    qualityRequirement: "good_enough_is_fine", repeatedPrefixPercent: "0", batchEligiblePercent: "0",
+    cacheHitRate: "", easyRequestPercent: "", monthlyRoutingOverhead: "",
+    commitmentEligible: "", commitmentDiscount: "", stacksWithBatch: "", stacksWithCache: "",
+    ...modelSpecific(),
+  };
+}
+
+export function defaultDraft(id?: string): CalculatorDraft {
+  return { workloads: [blankWorkload(id)], preferences: { allowCrossProvider: false, includePreview: false, assumePeak: false }, example: false };
+}
+
+export function readDraft(raw: string | null): CalculatorDraft | null {
+  if (raw === null) return null;
+  try {
+    return storedSchema.safeParse(JSON.parse(raw)).data?.form ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function serialiseDraft(form: CalculatorDraft) {
+  return JSON.stringify({ version: VERSION, form });
+}
+
+export function selectableModels(providerId: WorkloadDraft["providerId"], includePreview: boolean) {
+  return getEligibleModels({ includePreview }).filter(model => model.providerId === providerId);
+}
+
+export function selectModel(line: WorkloadDraft, modelKey: string): WorkloadDraft {
+  return line.modelKey === modelKey ? line : { ...line, ...modelSpecific(), modelKey };
+}
+
+export function selectProvider(line: WorkloadDraft, providerId: WorkloadDraft["providerId"]): WorkloadDraft {
+  return line.providerId === providerId ? line : { ...selectModel(line, ""), providerId };
+}
+
+export function updatePreferences(form: CalculatorDraft, preferences: PreferenceDraft): CalculatorDraft {
+  return {
+    ...form, preferences,
+    workloads: form.workloads.map(line => {
+      const eligibility = getModelEligibility(line.modelKey, preferences);
+      return !eligibility.eligible && eligibility.reason === "preview_excluded" ? selectModel(line, "") : line;
+    }),
+  };
+}
+
+export function addWorkload(form: CalculatorDraft, source?: WorkloadDraft): CalculatorDraft {
+  if (form.workloads.length >= MAX_WORKLOADS) return form;
+  const line = source
+    ? { ...source, id: newId(), name: source.name ? `${source.name.slice(0, 93)} (copy)` : "", current: { ...source.current } }
+    : blankWorkload();
+  return { ...form, workloads: [...form.workloads, line] };
+}
+
+export function removeWorkload(form: CalculatorDraft, id: string): CalculatorDraft {
+  if (form.workloads.length <= 1) return form;
+  return { ...form, workloads: form.workloads.filter(line => line.id !== id) };
+}
+
+type Model = NonNullable<ReturnType<typeof getModelByKey>>;
+export const activeBands = (model: Model) => getActivePricingBands(model.pricingBands, snapshot.pricing.asOf);
+const canWrite = (model: Model) => model.features.cacheWrite.status === "supported";
+const ttlOptions = (models: readonly Model[], mode: "standard" | "batch") => [
+  ...new Set(models.filter(canWrite).flatMap(model => activeBands(model)
+    .flatMap(band => band[mode].cacheWrite.filter(entry => entry.rate.status === "supported").map(entry => entry.ttlMinutes)))),
+].sort((a, b) => a - b);
+const hasStorage = (model: Model, mode: "standard" | "batch") => activeBands(model)
+  .some(band => {
+    const { status } = band[mode].cacheStorageUsdPerMillionTokenHour;
+    return status === "supported" || status === "unknown";
+  });
+
+export function workloadControls(line: WorkloadDraft, preferences: PreferenceDraft) {
+  const model = getModelByKey(line.modelKey);
+  const candidates = preferences.allowCrossProvider
+    ? getEligibleModels(preferences) : selectableModels(line.providerId, preferences.includePreview);
+  const mode = line.current.processingMode;
+  // Existing usage can be restored under a changed snapshot. Keep previously entered
+  // controls reachable so callers can correct an unsupported mode or cache configuration.
+  return {
+    model,
+    timed: model?.contextAndTimeConditions.timeDependent || candidates.some(entry => entry.contextAndTimeConditions.timeDependent),
+    batch: model?.features.batch.status === "supported" || mode === "batch",
+    reads: (model && model.features.caching.status !== "not_applicable" && model.features.caching.status !== "unsupported") || !!line.current.readTokens,
+    writes: (model && canWrite(model)) || !!(line.current.writeTokens || line.current.writeTtl),
+    currentTtls: model ? ttlOptions([model], mode) : [],
+    currentStorage: (model && hasStorage(model, mode)) || !!(line.current.storedTokens || line.current.storageHours),
+    projectedWrites: candidates.some(canWrite) || !!(line.cacheWriteRate || line.cacheWriteTtl),
+    projectedTtls: [...new Set([...ttlOptions(candidates, "standard"), ...ttlOptions(candidates, "batch")])].sort((a, b) => a - b),
+    projectedStorage: candidates.some(entry => hasStorage(entry, "standard") || hasStorage(entry, "batch")) || !!(line.cacheStoredTokens || line.cacheStorageHours),
+  };
+}
+
+const choice = (value?: boolean) => value === undefined ? "" : value ? "yes" : "no";
+const raw = (value?: number) => value === undefined ? "" : String(value);
+const percent = (value?: number) => value === undefined ? "" : String(Number((100 * value).toPrecision(15)));
+
+/** Populate the same editable form from a validated engine workload or future intake. */
+export function draftFromWorkload(input: PortfolioWorkload, name: string): WorkloadDraft {
+  const { cache, schedule, assumptions: a } = input;
+  const model = getModelByKey(input.modelKey);
+  const existingId = workloadDraftSchema.shape.id.safeParse(input.id);
+  return {
+    ...blankWorkload(existingId.success ? existingId.data : undefined),
+    name: name.slice(0, 100), providerId: model?.providerId ?? "", modelKey: input.modelKey,
+    monthlyRequests: raw(input.monthlyRequests), inputTokensPerRequest: raw(input.inputTokensPerRequest),
+    outputTokensPerRequest: raw(input.outputTokensPerRequest), taskType: input.taskType,
+    qualityRequirement: input.qualityRequirement, repeatedPrefixPercent: raw(input.repeatedPrefixPercent),
+    batchEligiblePercent: raw(input.batchEligiblePercent),
+    current: {
+      processingMode: input.processingMode ?? "standard",
+      readTokens: raw(cache?.readTokensPerRequest), writeTokens: raw(cache?.writeTokensPerRequest),
+      writeTtl: raw(cache?.writeTtlMinutes), storedTokens: raw(cache?.storage?.storedTokens),
+      storageHours: raw(cache?.storage?.billableHours),
+    },
+    scheduledAt: schedule?.scheduledAt.toISOString().replace(/(?::00\.000|\.000)Z$/, "").replace(/Z$/, "") ?? "",
+    isChinesePublicHoliday: choice(schedule?.isChinesePublicHoliday),
+    cacheHitRate: percent(a?.cacheHitRate), cacheWriteRate: percent(a?.cacheWriteRate),
+    cacheWriteTtl: raw(a?.cacheWriteTtlMinutes), cacheStoredTokens: raw(a?.cacheStorage?.storedTokens),
+    cacheStorageHours: raw(a?.cacheStorage?.billableHours), easyRequestPercent: raw(a?.easyRequestPercent),
+    monthlyRoutingOverhead: raw(a?.monthlyRoutingOverhead), commitmentEligible: choice(a?.commitmentEligible),
+    commitmentDiscount: percent(a?.commitmentDiscount), stacksWithBatch: choice(a?.stacksWithBatch),
+    stacksWithCache: choice(a?.stacksWithCache),
+  };
+}
+
+export function exampleDraft(): CalculatorDraft {
+  const form = defaultDraft();
+  return {
+    ...form, example: true,
+    workloads: [draftFromWorkload({
+      id: form.workloads[0].id, modelKey: "openai:gpt-6.2-sol", monthlyRequests: 100_000,
+      inputTokensPerRequest: 2000, outputTokensPerRequest: 500, taskType: "code_generation",
+      qualityRequirement: "must_stay_frontier", repeatedPrefixPercent: 0, batchEligiblePercent: 50,
+    }, "Code review assistant")],
+  };
+}
