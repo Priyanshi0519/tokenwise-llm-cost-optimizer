@@ -50,16 +50,3 @@ export const extractionSchema = z.strictObject({
 
 export type Extraction = z.infer<typeof extractionSchema>;
 export type ExtractedWorkload = Extraction["workloads"][number];
-
-// Runtime refinements and numeric/string bounds are enforced locally. Keep the
-// provider schema within Groq's documented strict structured-output subset.
-const { $schema: dialect, ...jsonSchema } = z.toJSONSchema(extractionSchema);
-void dialect;
-function groqSubset(node: unknown): unknown {
-  if (Array.isArray(node)) return node.map(groqSubset);
-  if (!node || typeof node !== "object") return node;
-  return Object.fromEntries(Object.entries(node)
-    .filter(([key]) => !["minLength", "maxLength", "minimum", "maximum", "maxItems"].includes(key))
-    .map(([key, value]) => [key, groqSubset(value)]));
-}
-export const extractionJsonSchema = groqSubset(jsonSchema);

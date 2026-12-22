@@ -6,7 +6,7 @@ import { getModelByKey, getModelEligibility } from "../catalogue/models";
 // Integer nanodollars per token, rounded up once to whole microdollars.
 const inputRate = 170;
 const outputRate = 360;
-export const contextTokens = 131_072;
+const contextTokens = 131_072;
 
 export function verifiedPricing() {
   const key = `groq:${GROQ_MODEL}`;
@@ -14,7 +14,7 @@ export function verifiedPricing() {
   const band = model?.pricingBands[0];
   return key === "groq:openai/gpt-oss-20b" && getModelEligibility(key).eligible &&
     model?.contextWindowTokens === contextTokens && model.maxOutputTokens === 65_536 &&
-    MAX_COMPLETION_TOKENS === 6_144 && model.pricingBands.length === 1 &&
+    MAX_COMPLETION_TOKENS === 2_048 && model.pricingBands.length === 1 &&
     band?.condition.kind === "unconditional" && band.standard.input.value === inputRate / 1000 &&
     band.standard.output.value === outputRate / 1000;
 }
@@ -23,11 +23,14 @@ export function costMicros(prompt: number, completion: number) {
   return Math.ceil((prompt * inputRate + completion * outputRate) / 1000);
 }
 
-// Input + generated tokens share the context. Output costs more per token.
-export const worstCase = {
-  tokens: contextTokens,
-  micros: costMicros(contextTokens - MAX_COMPLETION_TOKENS, MAX_COMPLETION_TOKENS),
-};
+// The input-only maximum and the most expensive joint allocation differ.
+// Generation shares the context window and costs more per token.
+export const monetaryBounds = Object.freeze({
+  maximumBillableInputTokens: contextTokens,
+  maximumBillableGeneratedTokens: MAX_COMPLETION_TOKENS,
+  maximumBillableTotalTokens: contextTokens,
+  monetaryReservationMicros: costMicros(contextTokens - MAX_COMPLETION_TOKENS, MAX_COMPLETION_TOKENS),
+});
 
 const count = z.int().nonnegative();
 const usageSchema = z.object({
@@ -40,9 +43,20 @@ const usageSchema = z.object({
 
 export type Settlement = {
   state: "reconciled" | "retained" | "cancelled_before_dispatch" | "violation";
-  tokens: number;
-  micros: number;
+  operationalInputTokens: number;
+  operationalGeneratedTokens: number;
+  operationalTotalTokens: number;
+  monetaryMicros: number;
   discrepancy?: string;
+};
+
+// Unknown usage consumes the full joint context and each separate ceiling.
+// The individual ceilings can never both be reached in the same request.
+const uncertainUsage = {
+  operationalInputTokens: monetaryBounds.maximumBillableInputTokens,
+  operationalGeneratedTokens: monetaryBounds.maximumBillableGeneratedTokens,
+  operationalTotalTokens: monetaryBounds.maximumBillableTotalTokens,
+  monetaryMicros: monetaryBounds.monetaryReservationMicros,
 };
 
 // Check individual reported bounds even when another field invalidates the sum.
@@ -62,7 +76,7 @@ export function accountUsage(raw: unknown): Settlement {
       completion_tokens_details: details, reasoning_tokens: reasoning = 0 } = fields;
     if (input > contextTokens || output > MAX_COMPLETION_TOKENS || input + output > contextTokens ||
         total > contextTokens || Math.max(reasoning, details?.reasoning_tokens ?? 0) > MAX_COMPLETION_TOKENS) {
-      return { state: "violation", ...worstCase, discrepancy: JSON.stringify(fields) };
+      return { state: "violation", ...uncertainUsage, discrepancy: JSON.stringify(fields) };
     }
   }
   const usage = usageSchema.safeParse(raw).data;
@@ -73,8 +87,13 @@ export function accountUsage(raw: unknown): Settlement {
     if (input > 0 && (total === undefined || total === input + output) &&
         (reasoning ?? 0) <= output && (nested ?? 0) <= output &&
         (nested === undefined || reasoning === undefined || nested === reasoning)) {
-      return { state: "reconciled", tokens: input + output, micros: costMicros(input, output) };
+      const monetaryMicros = costMicros(input, output);
+      if (monetaryMicros > monetaryBounds.monetaryReservationMicros) {
+        return { state: "violation", ...uncertainUsage, discrepancy: JSON.stringify({ ...fields, monetaryMicros }) };
+      }
+      return { state: "reconciled", operationalInputTokens: input, operationalGeneratedTokens: output,
+        operationalTotalTokens: input + output, monetaryMicros };
     }
   }
-  return { state: "retained", ...worstCase };
+  return { state: "retained", ...uncertainUsage };
 }

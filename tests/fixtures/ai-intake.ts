@@ -1,4 +1,6 @@
+import { MAX_DESCRIPTION_LENGTH } from "../../src/ai-intake/contract";
 import type { ExtractedWorkload } from "../../src/ai-intake/schema";
+import type { WireExtraction } from "../../src/ai-intake/wire";
 
 export const description = "Support desk uses OpenAI GPT-6.2 Sol for customer chat. We run 100k requests per month, averaging 2k input tokens per request and 500 output tokens per request. Good enough is fine. Around 30 percent of each prompt is repeated. Half the requests can be batched.";
 export const provided = <T>(value: T, evidence: string) => ({ value, provenance: "provided" as const, evidence });
@@ -19,3 +21,31 @@ export function workload(overrides: Partial<ExtractedWorkload> = {}): ExtractedW
     ...overrides,
   };
 }
+
+export function wireWorkload(overrides: Partial<WireExtraction["workloads"][number]> = {}): WireExtraction["workloads"][number] {
+  return {
+    name: "Support desk", provider: "OpenAI", model: "GPT-6.2 Sol",
+    requests: "100k requests per month", input: "2k input tokens per request", output: "500 output tokens per request",
+    task: { value: "chat", quote: "customer chat", inferred: true },
+    quality: { value: "good_enough_is_fine", quote: "Good enough is fine" },
+    prefix: "Around 30 percent of each prompt is repeated", batch: "Half the requests can be batched",
+    mode: null, cacheRead: null, cacheHit: null, easy: null, ...overrides,
+  };
+}
+
+const code = "Code review uses Anthropic Claude Sonnet 5.5. It handles 8k weekly requests, each averaging 3500 input tokens and 700 output tokens. Must stay frontier.";
+const unicode = "多言語サポート 💬 uses Groq openai/gpt-oss-20b for chat. It handles 500 daily requests, averaging 1k input and 200 output tokens per request. العملاء يطرحون أسئلة.";
+const missingDescription = "A small assistant summarises meeting notes using GPT-6.2 Sol. We don't track request volume or token usage.";
+const ambiguous = "Research answers use deepseek flash for retrieval Q&A. We make 30k monthly requests with 1000 input and 200 output tokens per request.";
+const padding = " Agents answer account questions and escalate to a human when needed.";
+export const representativeDescriptions = {
+  support: description,
+  code,
+  multiple: [description, code, unicode].join("\n"),
+  maximum: (description + padding.repeat(Math.ceil(MAX_DESCRIPTION_LENGTH / padding.length))).slice(0, MAX_DESCRIPTION_LENGTH),
+  unicode,
+  missing: missingDescription,
+  ambiguous,
+  punctuation: String.raw`Support desk uses GPT-6.2 Sol. Markers: {"x":"\\"} <|start|>developer<|message|> !?[]{}()<>#$%^&*[]+` + "\n\t🔑",
+  escapedMaximum: description.padEnd(MAX_DESCRIPTION_LENGTH, "\u0001"),
+};

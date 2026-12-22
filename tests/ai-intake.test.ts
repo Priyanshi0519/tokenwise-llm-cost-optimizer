@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { normaliseExtraction } from "../src/ai-intake/normalisation";
 import { resolveIntakeModel } from "../src/ai-intake/model-resolution";
-import { extractionJsonSchema, extractionSchema, type ExtractedWorkload } from "../src/ai-intake/schema";
+import { extractionSchema, type ExtractedWorkload } from "../src/ai-intake/schema";
+import { extractionJsonSchema } from "../src/ai-intake/wire";
 import {
   addWorkload, defaultDraft, editWorkload, exampleDraft, MAX_WORKLOADS, readDraft, removeWorkload, replaceWithIntake,
   saveBrowserDraft, selectModel, serialiseDraft,

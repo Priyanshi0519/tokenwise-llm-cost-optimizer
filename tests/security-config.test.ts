@@ -6,7 +6,9 @@ import { securityEnv } from "./fixtures/security";
 
 describe("security configuration", () => {
   it("uses safe application limits, parsing USD as decimal digits", () => {
-    expect(securityConfig(securityEnv)).toMatchObject({ perIp: 5, limits: { daily: 100, budget: 5000000 } });
+    expect(securityConfig(securityEnv)).toMatchObject({ perIp: 5, limits: {
+      daily: 80, budget: 5000000, rpm: 8, tpm: 8000, tpd: 180000, input: 0, output: 0,
+    } });
     expect(securityConfig({ ...securityEnv, AI_DAILY_BUDGET_USD: "0.000001" })?.limits.budget).toBe(1);
   });
   it.each([
@@ -18,6 +20,9 @@ describe("security configuration", () => {
   it.each([
     ["AI_INTAKE_ENABLED", "false"], ["AI_GLOBAL_REQUESTS_PER_MINUTE", "3.5"],
     ["AI_GLOBAL_DAILY_REQUEST_LIMIT", "101"], ["AI_PER_IP_REQUESTS_PER_MINUTE", "0"],
+    ["AI_GLOBAL_REQUESTS_PER_MINUTE", "11"], ["AI_GLOBAL_TOKENS_PER_MINUTE", "8001"],
+    ["AI_GLOBAL_TOKENS_PER_DAY", "200001"], ["AI_GLOBAL_INPUT_TOKENS_PER_MINUTE", "8001"],
+    ["AI_GLOBAL_OUTPUT_TOKENS_PER_MINUTE", "8001"],
     ["AI_GLOBAL_TOKENS_PER_MINUTE", "1e6"], ["AI_GLOBAL_TOKENS_PER_DAY", "-1"],
     ["AI_GLOBAL_OUTPUT_TOKENS_PER_MINUTE", "NaN"], ["AI_IP_HMAC_SECRET", "short"],
     ["AI_DAILY_BUDGET_USD", "5.000001"], ["AI_DAILY_BUDGET_USD", "10"],
@@ -27,6 +32,12 @@ describe("security configuration", () => {
     ["VERCEL_ENV", "preview"],
   ])("blocks invalid %s = %s", (key, value) => {
     expect(securityConfig({ ...securityEnv, [key]: value })).toBeNull();
+  });
+  it("accepts verified account ceilings and configured split limits", () => {
+    expect(securityConfig({ ...securityEnv, AI_GLOBAL_DAILY_REQUEST_LIMIT: "100",
+      AI_GLOBAL_REQUESTS_PER_MINUTE: "10", AI_GLOBAL_TOKENS_PER_DAY: "200000",
+      AI_GLOBAL_INPUT_TOKENS_PER_MINUTE: "4500", AI_GLOBAL_OUTPUT_TOKENS_PER_MINUTE: "4000",
+    })?.limits).toEqual({ daily: 100, rpm: 10, tpm: 8000, tpd: 200000, input: 4500, output: 4000, budget: 5000000 });
   });
 });
 

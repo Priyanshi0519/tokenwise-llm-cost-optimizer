@@ -10,13 +10,13 @@ const schema = z.object({
     const [whole, fraction = ""] = value.split(".");
     return Number(whole) * 1_000_000 + Number(fraction.padEnd(6, "0"));
   }).pipe(z.int().positive().max(5_000_000)).prefault("5"),
-  AI_GLOBAL_DAILY_REQUEST_LIMIT: positive(100).prefault("100"),
+  AI_GLOBAL_DAILY_REQUEST_LIMIT: positive(100).prefault("80"),
   AI_PER_IP_REQUESTS_PER_MINUTE: positive(100).prefault("5"),
-  AI_GLOBAL_REQUESTS_PER_MINUTE: positive(100),
-  AI_GLOBAL_TOKENS_PER_MINUTE: positive(1_000_000_000),
-  AI_GLOBAL_TOKENS_PER_DAY: positive(1_000_000_000),
-  AI_GLOBAL_INPUT_TOKENS_PER_MINUTE: positive(1_000_000_000).optional(),
-  AI_GLOBAL_OUTPUT_TOKENS_PER_MINUTE: positive(1_000_000_000).optional(),
+  AI_GLOBAL_REQUESTS_PER_MINUTE: positive(10),
+  AI_GLOBAL_TOKENS_PER_MINUTE: positive(8_000),
+  AI_GLOBAL_TOKENS_PER_DAY: positive(200_000),
+  AI_GLOBAL_INPUT_TOKENS_PER_MINUTE: positive(8_000).optional(),
+  AI_GLOBAL_OUTPUT_TOKENS_PER_MINUTE: positive(8_000).optional(),
 });
 
 export function securityConfig(env: Record<string, string | undefined>) {
@@ -32,8 +32,8 @@ export function securityConfig(env: Record<string, string | undefined>) {
       budget: data.AI_DAILY_BUDGET_USD, daily: data.AI_GLOBAL_DAILY_REQUEST_LIMIT,
       rpm: data.AI_GLOBAL_REQUESTS_PER_MINUTE, tpm: data.AI_GLOBAL_TOKENS_PER_MINUTE,
       tpd: data.AI_GLOBAL_TOKENS_PER_DAY,
-      input: data.AI_GLOBAL_INPUT_TOKENS_PER_MINUTE ?? 1_000_000_000,
-      output: data.AI_GLOBAL_OUTPUT_TOKENS_PER_MINUTE ?? 1_000_000_000,
+      input: data.AI_GLOBAL_INPUT_TOKENS_PER_MINUTE ?? 0,
+      output: data.AI_GLOBAL_OUTPUT_TOKENS_PER_MINUTE ?? 0,
     },
   };
 }

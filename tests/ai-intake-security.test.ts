@@ -1,15 +1,19 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { postIntake } from "../src/ai-intake/live";
+import { liveIntakeAvailable, postIntake } from "../src/ai-intake/live";
+import { GROQ_MODEL, prepareGroqRequest } from "../src/ai-intake/providers/groq";
+import { estimateOperationalTokens } from "../src/security/operational-tokens";
 import { admissionScript, ingressScript, settlementScript } from "../src/security/scripts";
 import { fakeRedis } from "./fixtures/redis";
-import { description, workload } from "./fixtures/ai-intake";
+import { description, representativeDescriptions, wireWorkload } from "./fixtures/ai-intake";
 import { securityEnv } from "./fixtures/security";
 
 vi.mock("server-only", () => ({}));
 
 let redis: Awaited<ReturnType<typeof fakeRedis>>;
 const usage = { prompt_tokens: 1000, completion_tokens: 500, total_tokens: 1500 };
-function output(counts: unknown, content = JSON.stringify({ workloads: [workload()] })) {
+const estimated = (input: string) => estimateOperationalTokens(prepareGroqRequest(GROQ_MODEL, input));
+const retained = /:retained:131072:2048:131072:22672$/;
+function output(counts: unknown, content = JSON.stringify({ overflow: false, workloads: [wireWorkload()] })) {
   return Response.json({ choices: [{ finish_reason: "stop", message: { content } }], usage: counts });
 }
 const groq = vi.fn<typeof fetch>();
@@ -68,10 +72,12 @@ afterEach(() => {
 
 it("blocks disabled, misconfigured and unidentified calls without either service", async () => {
   vi.stubEnv("AI_INTAKE_ENABLED", "false");
+  expect(liveIntakeAvailable()).toBe(false);
   await check(await request(), 503, "feature_disabled");
   vi.stubEnv("AI_INTAKE_ENABLED", "true");
   await check(await request(undefined, ""), 503, "security_unavailable");
   vi.stubEnv("UPSTASH_REDIS_REST_URL", undefined);
+  expect(liveIntakeAvailable()).toBe(false);
   await check(await request(), 503, "security_unavailable");
   expect(network).not.toHaveBeenCalled();
 });
@@ -93,20 +99,48 @@ it.each(["ingress", "admission"])("fails closed on unavailable or malformed %s r
   fail = undefined;
   await check(await request(), 503, "security_unavailable");
   expect(groq).not.toHaveBeenCalled();
-  if (step === "admission") expect(Object.values(redis.rows())).toEqual([expect.stringMatching(/:reserved:131072:23450$/)]);
+  if (step === "admission") expect(Object.values(redis.rows())).toEqual([expect.stringMatching(/:reserved:\d+:2048:\d+:22672$/)]);
 });
 
-it.each([["AI_GLOBAL_TOKENS_PER_MINUTE", "8000", "token_quota"],
-  ["AI_GLOBAL_TOKENS_PER_DAY", "10000", "token_quota"], ["AI_DAILY_BUDGET_USD", "0.01", "budget_exhausted"]])(
+it.each([["AI_GLOBAL_TOKENS_PER_MINUTE", "3000", "description_too_large"],
+  ["AI_GLOBAL_TOKENS_PER_DAY", "3000", "description_too_large"],
+  ["AI_GLOBAL_OUTPUT_TOKENS_PER_MINUTE", "2047", "description_too_large"],
+  ["AI_DAILY_BUDGET_USD", "0.01", "budget_exhausted"]])(
   "rejects insufficient %s before dispatch", async (name, value, code) => {
     vi.stubEnv(name, value);
     await check(await request(), 429, code);
     expect(groq).not.toHaveBeenCalled();
   });
 
+it.each(Object.entries(representativeDescriptions))("evaluates %s on the configured Free-plan limits", async (label, input) => {
+  expect(liveIntakeAvailable()).toBe(true);
+  const { estimatedOperationalInputTokens, estimatedOperationalTotalTokens } = estimated(input);
+  const supportsFixtureDraft = ["support", "multiple", "maximum"].includes(label);
+  groq.mockImplementationOnce(async (_url, init) => {
+    expect(init?.body).toBe(prepareGroqRequest(GROQ_MODEL, input).body);
+    expect(Object.values(redis.rows())).toEqual([
+      expect.stringMatching(new RegExp(`:reserved:${estimatedOperationalInputTokens}:2048:${estimatedOperationalTotalTokens}:22672$`)),
+    ]);
+    return supportsFixtureDraft ? output(usage) : output(usage, '{"overflow":false,"workloads":[]}');
+  });
+  const response = await request(JSON.stringify({ description: input }));
+  if (label === "escapedMaximum") {
+    expect(estimatedOperationalTotalTokens).toBeGreaterThan(8000);
+    await check(response, 429, "description_too_large");
+    expect(groq).not.toHaveBeenCalled();
+    expect(Object.keys(redis.rows())).toHaveLength(0);
+  } else {
+    expect(estimatedOperationalTotalTokens).toBeLessThan(8000);
+    if (supportsFixtureDraft) expect(response.status).toBe(200);
+    else await check(response, 422, "no_workloads_found");
+    expect(groq).toHaveBeenCalledOnce();
+  }
+});
+
 it("does not dispatch at $4.99 of $5 with less than a single reservation left", async () => {
-  await redis.run(admissionScript, ["tokenwise:{ai-intake}:ledger", "tokenwise:{ai-intake}:halt"],
-    ["prior", 1, 4990000, 5000000, 100, 10, 500000, 1000000, 500000, 500000, 1]);
+  const now = Date.UTC(2026, 11, 22);
+  await redis.run("return redis.call('HSET', KEYS[1], ARGV[1], ARGV[2])", ["tokenwise:{ai-intake}:ledger"],
+    ["prior", `${now}:${now}:reconciled:1:4990000`]);
   await check(await request(), 429, "budget_exhausted");
   expect(groq).not.toHaveBeenCalled();
   expect(Object.keys(redis.rows())).toEqual(["prior"]);
@@ -118,14 +152,14 @@ it("shares one last request between concurrent handler instances", async () => {
   expect(results.map(r => r.status).sort()).toEqual([200, 429]);
   await check(results.find(r => r.status === 429)!, 429, "request_quota");
   expect(groq).toHaveBeenCalledOnce();
-  expect(Object.values(redis.rows())).toEqual([expect.stringMatching(/:reconciled:1500:350$/)]);
+  expect(Object.values(redis.rows())).toEqual([expect.stringMatching(/:reconciled:1000:500:1500:350$/)]);
 });
 
 it("cancels only a proven pre-dispatch abort", async () => {
   cancel = true;
   await check(await request(), 503, "provider_unavailable");
   expect(groq).not.toHaveBeenCalled();
-  expect(Object.values(redis.rows())[0]).toMatch(/:cancelled_before_dispatch:0:0$/);
+  expect(Object.values(redis.rows())[0]).toMatch(/:cancelled_before_dispatch:0:0:0:0$/);
 });
 
 it.each([401, 403, 429, 500, 0])("retains full charge without retry on provider failure %i", async status => {
@@ -138,7 +172,7 @@ it.each([401, 403, 429, 500, 0])("retains full charge without retry on provider 
     await check(response, 429, "provider_quota");
     expect(response.headers.get("Retry-After")).toBe("15");
   } else await check(response, 503, "provider_unavailable");
-  expect(Object.values(redis.rows())[0]).toMatch(/:retained:131072:23450$/);
+  expect(Object.values(redis.rows())[0]).toMatch(retained);
   expect(groq).toHaveBeenCalledOnce();
 });
 
@@ -151,7 +185,7 @@ it("retains the full reservation after the actual adapter timeout", async () => 
   await vi.advanceTimersByTimeAsync(15001);
   await check(await pending, 504, "timeout");
   expect(groq).toHaveBeenCalledOnce();
-  expect(Object.values(redis.rows())[0]).toMatch(/:retained:131072:23450$/);
+  expect(Object.values(redis.rows())[0]).toMatch(retained);
 });
 
 it("settles invalid structured responses and retains missing usage on editable drafts", async () => {
@@ -159,7 +193,7 @@ it("settles invalid structured responses and retains missing usage on editable d
   await check(await request(), 422, "invalid_extraction");
   expect(await (await request()).json()).toMatchObject({ ok: true, draft: { workloads: [{ name: "Support desk" }] } });
   expect(Object.values(redis.rows())).toEqual(expect.arrayContaining([
-    expect.stringMatching(/:reconciled:1500:350$/), expect.stringMatching(/:retained:131072:23450$/),
+    expect.stringMatching(/:reconciled:1000:500:1500:350$/), expect.stringMatching(retained),
   ]));
   expect(groq).toHaveBeenCalledTimes(2);
 });
@@ -168,16 +202,68 @@ it("keeps the hold after failed settlement and blocks more spending against it",
   vi.stubEnv("AI_DAILY_BUDGET_USD", "0.03");
   fail = settlementScript;
   await check(await request(), 503, "security_unavailable");
-  expect(Object.values(redis.rows())[0]).toMatch(/:reserved:131072:23450$/);
+  expect(Object.values(redis.rows())[0]).toMatch(/:reserved:\d+:2048:\d+:22672$/);
   await check(await request(), 429, "budget_exhausted");
   expect(groq).toHaveBeenCalledOnce();
 });
 
-it("records over-bound numbers and persistently stops future admissions", async () => {
-  groq.mockResolvedValueOnce(output({ ...usage, completion_tokens: 6200, private: description }));
+it("admits only one concurrent full monetary hold under a $0.03 application ceiling", async () => {
+  vi.stubEnv("AI_DAILY_BUDGET_USD", "0.03");
+  let dispatch!: () => void;
+  let finish!: (response: Response) => void;
+  const dispatched = new Promise<void>(resolve => { dispatch = resolve; });
+  const reply = new Promise<Response>(resolve => { finish = resolve; });
+  groq.mockImplementationOnce(() => {
+    dispatch();
+    return reply;
+  });
+  const first = request();
+  await dispatched;
+  try {
+    await check(await request(undefined, "192.0.2.2"), 429, "budget_exhausted");
+    expect(Object.values(redis.rows())).toEqual([expect.stringMatching(/:reserved:\d+:2048:\d+:22672$/)]);
+    expect(groq).toHaveBeenCalledOnce();
+  } finally {
+    finish(output(usage));
+    await first;
+  }
+});
+
+it.each([0, 1])("settles usage at the estimate plus %i without a halt", async delta => {
+  const input = estimated(description).estimatedOperationalInputTokens + delta;
+  groq.mockResolvedValueOnce(output({ prompt_tokens: input, completion_tokens: 2048 }));
+  expect((await request()).status).toBe(200);
+  expect(Object.values(redis.rows())[0]).toMatch(new RegExp(`:reconciled:${input}:2048:${input + 2048}:\\d+$`));
+  expect((await request()).status).toBe(200);
+  expect(groq).toHaveBeenCalledTimes(2);
+});
+
+it("records actual usage above the estimate and blocks further calls while the minute is exhausted", async () => {
+  groq.mockResolvedValueOnce(output({ prompt_tokens: 8001, completion_tokens: 2 }));
+  expect((await request()).status).toBe(200);
+  expect(Object.values(redis.rows())[0]).toMatch(/:reconciled:8001:2:8003:1361$/);
+  await check(await request(), 429, "token_quota");
+  expect(groq).toHaveBeenCalledOnce();
+  redis.advance(60000);
+  expect((await request()).status).toBe(200);
+});
+
+it("charges the full operational context for invalid usage and blocks more calls during the minute", async () => {
+  groq.mockResolvedValueOnce(output({ ...usage, total_tokens: 1 }));
+  expect((await request()).status).toBe(200);
+  expect(Object.values(redis.rows())[0]).toMatch(retained);
+  await check(await request(), 429, "token_quota");
+  expect(groq).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["completion", { completion_tokens: 2049 }],
+  ["reasoning", { completion_tokens_details: { reasoning_tokens: 2049 } }],
+])("records over-bound %s and persistently stops future admissions", async (_label, counts) => {
+  groq.mockResolvedValueOnce(output({ ...usage, ...counts, private: description }));
   await check(await request(), 503, "security_unavailable");
   const incident = await redis.run("return redis.call('GET', KEYS[1])", ["tokenwise:{ai-intake}:halt"], []);
-  expect(incident).toContain("6200");
+  expect(incident).toContain("2049");
   expect(incident).not.toContain(description);
   redis.advance(4 * 86400000);
   await check(await request(), 503, "security_unavailable");

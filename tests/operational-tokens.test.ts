@@ -1,0 +1,43 @@
+import { expect, it } from "vitest";
+import { GROQ_MODEL, prepareGroqRequest } from "../src/ai-intake/providers/groq";
+import { monetaryBounds } from "../src/security/budget";
+import { estimateOperationalTokens } from "../src/security/operational-tokens";
+import { representativeDescriptions } from "./fixtures/ai-intake";
+
+const prepare = (description: string) => prepareGroqRequest(GROQ_MODEL, description);
+const estimate = (description: string) => estimateOperationalTokens(prepare(description));
+
+it("estimates typical requests around 3000 tokens and keeps a separate 22672-microdollar bound", () => {
+  const support = estimate(representativeDescriptions.support);
+  expect(support).toEqual(estimate(representativeDescriptions.support));
+  expect(support).toMatchObject({ estimatedOperationalGeneratedTokens: 2048, estimationMethod: "weighted-utf8", estimationVersion: 1 });
+  expect(support.estimatedOperationalTotalTokens).toBe(support.estimatedOperationalInputTokens + 2048);
+  expect(support.estimatedOperationalTotalTokens).toBeGreaterThan(3000);
+  expect(support.estimatedOperationalTotalTokens).toBeLessThan(4000);
+  expect(estimate(representativeDescriptions.maximum).estimatedOperationalTotalTokens).toBeGreaterThan(support.estimatedOperationalTotalTokens);
+  expect(monetaryBounds.monetaryReservationMicros).toBe(22672);
+});
+
+it("counts the complete schema, system prompt, roles, and user message from the serialized body", () => {
+  const request = prepare(representativeDescriptions.multiple);
+  const payload = JSON.parse(request.body);
+  const without = (change: object) =>
+    estimateOperationalTokens({ ...request, body: JSON.stringify({ ...payload, ...change }) }).estimatedOperationalInputTokens;
+  const original = estimateOperationalTokens(request).estimatedOperationalInputTokens;
+  expect(original - without({ response_format: undefined })).toBeGreaterThan(500);
+  expect(original - without({ messages: [payload.messages[1]] })).toBeGreaterThan(400);
+  expect(original - without({ messages: [payload.messages[0]] })).toBeGreaterThan(100);
+  expect(original - without({ messages: payload.messages.map(({ content }: { content: string }) => ({ content })) })).toBeGreaterThan(0);
+});
+
+it("accounts for multilingual UTF-8, emoji, and escaping without truncating the description", () => {
+  const ascii = estimate("x".repeat(12)).estimatedOperationalInputTokens;
+  expect(estimate("日本語 العربية").estimatedOperationalInputTokens).toBeGreaterThan(ascii);
+  expect(estimate("💬".repeat(6)).estimatedOperationalInputTokens).toBeGreaterThan(ascii);
+  expect(estimate('\"\\'.repeat(6)).estimatedOperationalInputTokens).toBeGreaterThan(ascii);
+  const escaped = representativeDescriptions.escapedMaximum;
+  const request = prepare(escaped);
+  expect(JSON.parse(JSON.parse(request.body).messages[1].content)).toEqual({ description: escaped });
+  expect(escaped).toHaveLength(2000);
+  expect(estimateOperationalTokens(request).estimatedOperationalTotalTokens).toBeGreaterThan(8000);
+});

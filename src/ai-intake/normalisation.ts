@@ -4,7 +4,8 @@ import { getModelByKey } from "../catalogue/models";
 import { modelTokenLimitIssues } from "../cost-engine/workload";
 import { optimisationWorkloadSchema } from "../optimisation/types";
 import { resolveIntakeModel, resolveIntakeProvider } from "./model-resolution";
-import type { ExtractedWorkload, Extraction } from "./schema";
+import { extractionSchema, type ExtractedWorkload, type Extraction } from "./schema";
+import type { WireExtraction } from "./wire";
 
 const quantity = /(?<![\w.,+\-−])((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:\s*(million\b|thousand\b|[km]\b))?(?!\w|[.,]\d)/gi;
 const period = /\b(monthly|weekly|daily)\b|(?:\b(?:per|each|every|a)\s+(?:calendar\s+)?|\/\s*)(month|week|day)\b/gi;
@@ -25,7 +26,47 @@ function statedNumber(evidence: string, percentage: boolean) {
 function statedBasis(evidence: string) {
   const bases = new Set([...evidence.matchAll(period)].map(([, adjective, noun]) =>
     noun?.toLowerCase() ?? (adjective.toLowerCase() === "daily" ? "day" : adjective.toLowerCase().slice(0, -2))));
-  return bases.size === 1 ? [...bases][0] : null;
+  const [basis] = bases;
+  return bases.size === 1 && (basis === "month" || basis === "week" || basis === "day") ? basis : null;
+}
+
+const missing = { value: null, provenance: "missing", evidence: null } as const;
+
+function quotedField<T>(quote: string | null, parse: (quote: string) => T | null) {
+  return quote === null ? missing : { value: parse(quote), provenance: "provided" as const, evidence: quote };
+}
+
+function sourcedField<T>(field: { value: T; quote: string; inferred?: boolean } | null) {
+  return field === null ? missing : {
+    value: field.value, provenance: field.inferred ? "inferred" as const : "provided" as const, evidence: field.quote,
+  };
+}
+
+export function expandExtraction(wire: WireExtraction): Extraction | null {
+  const literal = (quote: string) => quote;
+  const tokens = (quote: string) => statedNumber(quote, false);
+  const percentage = (quote: string) => statedNumber(quote, true);
+  const workloads = wire.workloads.map(line => ({
+    name: typeof line.name === "object" ? sourcedField(line.name && { ...line.name, inferred: true }) : quotedField(line.name, literal),
+    provider: quotedField(line.provider, literal),
+    model: quotedField(line.model, literal),
+    requests: quotedField(line.requests, quote => {
+      const count = statedNumber(quote, false);
+      const basis = statedBasis(quote);
+      return count === null || basis === null ? null : { count, basis };
+    }),
+    inputTokensPerRequest: quotedField(line.input, tokens),
+    outputTokensPerRequest: quotedField(line.output, tokens),
+    taskType: sourcedField(line.task),
+    qualityRequirement: sourcedField(line.quality),
+    repeatedPrefixPercent: quotedField(line.prefix, percentage),
+    batchEligiblePercent: quotedField(line.batch, percentage),
+    processingMode: sourcedField(line.mode),
+    cacheReadTokensPerRequest: quotedField(line.cacheRead, tokens),
+    cacheHitRate: quotedField(line.cacheHit, percentage),
+    easyRequestPercent: quotedField(line.easy, percentage),
+  }));
+  return extractionSchema.safeParse({ workloads }).data ?? null;
 }
 
 function evidenceAppears(description: string, evidence: string) {

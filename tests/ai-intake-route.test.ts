@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { MAX_DESCRIPTION_LENGTH, MAX_REQUEST_BYTES } from "../src/ai-intake/contract";
 import { createIntakeHandler, readGroqConfig } from "../src/ai-intake/handler";
-import { GROQ_MODEL, MAX_COMPLETION_TOKENS, type GroqConfig, type ProviderResult } from "../src/ai-intake/providers/groq";
+import { GROQ_MODEL, MAX_COMPLETION_TOKENS, type GroqConfig, type PreparedGroqRequest, type ProviderResult } from "../src/ai-intake/providers/groq";
 import { liveIntakeSecurity, type IntakeSecurity } from "../src/ai-intake/security";
-import { description, provided, workload } from "./fixtures/ai-intake";
+import { description, provided, representativeDescriptions, workload } from "./fixtures/ai-intake";
 
 const url = "http://localhost/api/ai-intake";
 const env = { AI_INTAKE_ENABLED: "true", GROQ_API_KEY: "mock-credential", GROQ_MODEL };
@@ -14,7 +14,7 @@ const request = (body: string, contentType = "application/json") => new Request(
 const validRequest = () => request(JSON.stringify({ description }));
 
 function fixture(environment: Record<string, string | undefined> = env, securityEnabled = true) {
-  const extract = vi.fn<(config: GroqConfig, description: string, signal: AbortSignal) => Promise<ProviderResult>>()
+  const extract = vi.fn<(config: GroqConfig, request: PreparedGroqRequest, signal: AbortSignal) => Promise<ProviderResult>>()
     .mockResolvedValue({ kind: "success", extraction: { workloads: [workload()] }, usage });
   const reconcile = vi.fn(async () => {});
   const reserve = vi.fn<IntakeSecurity["reserve"]>().mockResolvedValue({ kind: "reserved", reconcile, cancel: vi.fn() });
@@ -34,7 +34,7 @@ describe("POST /api/ai-intake", () => {
     const { handle, extract, reserve } = fixture();
     const response = await handle(request(body));
     expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(await response.json()).toMatchObject({ ok: false, error: { code: "invalid_input", message: expect.stringMatching(/split.*manual/i) } });
     expect(reserve).not.toHaveBeenCalled();
     expect(extract).not.toHaveBeenCalled();
   });
@@ -89,13 +89,45 @@ describe("POST /api/ai-intake", () => {
     const response = await handle(validRequest());
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(reserve).toHaveBeenCalledWith(expect.any(Request), { model: GROQ_MODEL, descriptionBytes: Buffer.byteLength(description), maxCompletionTokens: MAX_COMPLETION_TOKENS });
+    expect(reserve).toHaveBeenCalledWith(expect.any(Request), {
+      body: expect.any(String), model: GROQ_MODEL, descriptionBytes: Buffer.byteLength(description), maxCompletionTokens: MAX_COMPLETION_TOKENS,
+    });
+    expect(extract.mock.calls[0][1]).toBe(reserve.mock.calls[0][1]);
     expect(reserve.mock.invocationCallOrder[0]).toBeLessThan(extract.mock.invocationCallOrder[0]);
     expect(reconcile).toHaveBeenCalledWith(usage);
     const body = await response.json();
     expect(body).toMatchObject({ ok: true, draft: { workloads: [{ modelKey: "openai:gpt-6.2-sol", monthlyRequests: "100000" }] } });
     expect(body.draft.intake[body.draft.workloads[0].id].reviewed).toBe(false);
     expect(JSON.stringify(body)).not.toMatch(/evidence|mock-credential|customer chat|total_tokens/);
+  });
+
+  it.each(Object.entries(representativeDescriptions))("prepares and admits the unchanged %s request body", async (_label, input) => {
+    const { handle, extract, reserve, reconcile } = fixture();
+    reserve.mockImplementationOnce(async (_request, providerRequest) => {
+      expect(Object.isFrozen(providerRequest)).toBe(true);
+      expect(Reflect.set(providerRequest, "body", "{}")).toBe(false);
+      expect(providerRequest.descriptionBytes).toBe(Buffer.byteLength(input.trim(), "utf8"));
+      return { kind: "reserved", reconcile, cancel: vi.fn() };
+    });
+    extract.mockResolvedValueOnce({ kind: "success", extraction: { workloads: [] }, usage });
+    expect(await (await handle(request(JSON.stringify({ description: input })))).json())
+      .toMatchObject({ error: { code: "no_workloads_found" } });
+    const prepared = reserve.mock.calls[0][1];
+    expect(extract.mock.calls[0][1]).toBe(prepared);
+    const body = JSON.parse(prepared.body);
+    expect(JSON.parse(body.messages[1].content)).toEqual({ description: input.trim() });
+  });
+
+  it.each(["too_many_workloads", "truncated"] as const)("returns an actionable fallback for %s after accounting", async kind => {
+    const { handle, extract, reconcile } = fixture();
+    extract.mockResolvedValueOnce({ kind, usage });
+    const response = await handle(validRequest());
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ error: {
+      code: kind === "truncated" ? "truncated_extraction" : kind,
+      message: expect.stringMatching(/manual/i),
+    } });
+    expect(reconcile).toHaveBeenCalledWith(usage);
   });
 
   it("distinguishes empty and ungrounded extractions after usage reconciliation", async () => {

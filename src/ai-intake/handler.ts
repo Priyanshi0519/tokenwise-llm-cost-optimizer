@@ -1,7 +1,7 @@
 import { intakeMessages, MAX_REQUEST_BYTES, type IntakeErrorCode } from "./contract";
 import { BodyTooLarge, readBoundedJson } from "./http-body";
 import { normaliseExtraction } from "./normalisation";
-import { GROQ_MODEL, MAX_COMPLETION_TOKENS, type GroqConfig, type ProviderResult } from "./providers/groq";
+import { GROQ_MODEL, prepareGroqRequest, type GroqConfig, type PreparedGroqRequest, type ProviderResult } from "./providers/groq";
 import { extractionSchema, requestSchema } from "./schema";
 import type { IntakeSecurity } from "./security";
 import { securityEvent, type Denial } from "../security/guard";
@@ -16,13 +16,14 @@ export function readGroqConfig(env: Record<string, string | undefined>) {
 interface Dependencies {
   configuration: () => ReturnType<typeof readGroqConfig>;
   security: () => IntakeSecurity | null;
-  extract: (config: GroqConfig, description: string, signal: AbortSignal) => Promise<ProviderResult>;
+  extract: (config: GroqConfig, request: PreparedGroqRequest, signal: AbortSignal) => Promise<ProviderResult>;
 }
 
 const statuses = {
   invalid_input: 400, feature_disabled: 503, security_unavailable: 503, no_workloads_found: 422,
   invalid_extraction: 422, provider_unavailable: 503, rate_limited: 429, timeout: 504, internal_error: 500,
-  request_quota: 429, token_quota: 429, budget_exhausted: 429, provider_quota: 429,
+  too_many_workloads: 422, truncated_extraction: 422,
+  request_quota: 429, token_quota: 429, description_too_large: 429, budget_exhausted: 429, provider_quota: 429,
 } satisfies Record<IntakeErrorCode, number>;
 
 function failure(code: IntakeErrorCode, status = statuses[code], headers?: Record<string, string>) {
@@ -67,10 +68,8 @@ export function createIntakeHandler(deps: Dependencies) {
     const { description } = parsed.data;
 
     try {
-      const reservation = await security.reserve(request, {
-        model: configuration.config.model, descriptionBytes: new TextEncoder().encode(description).byteLength,
-        maxCompletionTokens: MAX_COMPLETION_TOKENS,
-      }).catch(() => null);
+      const providerRequest = prepareGroqRequest(configuration.config.model, description);
+      const reservation = await security.reserve(request, providerRequest).catch(() => null);
       if (!reservation) return unavailable();
       if (reservation.kind !== "reserved") return reject(reservation);
 
@@ -81,7 +80,7 @@ export function createIntakeHandler(deps: Dependencies) {
 
       let provider: ProviderResult | undefined;
       try {
-        provider = await deps.extract(configuration.config, description, request.signal);
+        provider = await deps.extract(configuration.config, providerRequest, request.signal);
       } catch {
         // Dispatch may have happened even if the adapter throws.
       }
@@ -93,8 +92,10 @@ export function createIntakeHandler(deps: Dependencies) {
       if (!provider) return failure("internal_error");
       switch (provider.kind) {
         case "rate_limited": return failure("provider_quota", 429,
-          provider.retryAfter ? { "Retry-After": String(provider.retryAfter) } : undefined);
+          provider.retryAfter !== undefined ? { "Retry-After": String(provider.retryAfter) } : undefined);
         case "timeout": securityEvent("timeout"); return failure("timeout");
+        case "too_many_workloads": return failure("too_many_workloads");
+        case "truncated": return failure("truncated_extraction");
         case "authentication": case "network": case "provider_error": return failure("provider_unavailable");
         case "success": break;
         default: return failure("invalid_extraction");

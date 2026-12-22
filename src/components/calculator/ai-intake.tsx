@@ -1,7 +1,7 @@
 import { ArrowRight, Keyboard, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { intakeMessages, MAX_DESCRIPTION_LENGTH, type IntakeErrorCode } from "@/ai-intake/contract";
-import { intakeDraftSchema, type IntakeDraft } from "@/calculator/draft";
+import { intakeMessages, MAX_AI_WORKLOADS, MAX_DESCRIPTION_LENGTH, type IntakeErrorCode } from "@/ai-intake/contract";
+import { intakeDraftSchema, MAX_WORKLOADS, type IntakeDraft } from "@/calculator/draft";
 
 export function AiIntake({ available, onExtract, onManual }: {
   available: boolean; onExtract: (draft: IntakeDraft) => void; onManual: () => void;
@@ -9,6 +9,7 @@ export function AiIntake({ available, onExtract, onManual }: {
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const tooLong = description.length > MAX_DESCRIPTION_LENGTH;
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => {
     active.current?.abort();
@@ -23,7 +24,7 @@ export function AiIntake({ available, onExtract, onManual }: {
 
   async function extract(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!available || active.current || !description.trim()) return;
+    if (!available || active.current || !description.trim() || tooLong) return;
     const controller = new AbortController();
     active.current = controller;
     setError("");
@@ -61,7 +62,7 @@ export function AiIntake({ available, onExtract, onManual }: {
           <span className="icon-tile shrink-0"><Sparkles size={19} aria-hidden="true" /></span>
           <div className="calc-section-head block">
             <h2 id="ai-intake-heading">Describe your AI workloads</h2>
-            <p>Tell us which models you use, how often you call them, and what your applications do. You can review and edit the extracted workloads before calculating savings.</p>
+            <p>Describe up to {MAX_AI_WORKLOADS} workloads and review the extracted details before calculating savings. Manual entry supports up to {MAX_WORKLOADS} workloads.</p>
           </div>
         </div>
         {!available && <p className="calc-note" role="status">{intakeMessages.feature_disabled}</p>}
@@ -69,17 +70,21 @@ export function AiIntake({ available, onExtract, onManual }: {
           <div>
             <label className="calc-label" htmlFor="ai-description">Workload description</label>
             <textarea id="ai-description" className="calc-control resize-y py-3" rows={6} required
-              aria-describedby="ai-example ai-privacy ai-description-count" placeholder="Describe one or more workloads…"
-              maxLength={MAX_DESCRIPTION_LENGTH} value={description} readOnly={loading}
-              onChange={event => setDescription(event.target.value)} />
+              aria-describedby={`ai-example ai-privacy ai-description-count${tooLong ? " ai-description-error" : ""}`}
+              aria-invalid={tooLong || undefined} placeholder="Describe one or more workloads…"
+              value={description} readOnly={loading} onChange={event => {
+                setDescription(event.target.value);
+                setError("");
+              }} />
             <p id="ai-description-count" className="calc-help text-right tabular-nums">{description.length.toLocaleString()} / {MAX_DESCRIPTION_LENGTH.toLocaleString()} characters</p>
+            {tooLong && <p id="ai-description-error" className="calc-note calc-error" role="alert">{intakeMessages.invalid_input}</p>}
             <p id="ai-example" className="calc-help"><strong>Example</strong> Our OpenAI code review assistant uses GPT-6.2 Sol for 100k requests per month, averaging 2k input and 500 output tokens per request. Half the requests can be batched.</p>
           </div>
           <p id="ai-privacy" className="calc-help"><strong>Privacy.</strong> When extraction is enabled, TokenWise sends your description to Groq. Keep API keys, passwords, customer personal information, confidential prompts, and sensitive company data out of the description.</p>
           {error && <p className="calc-note calc-error" role="alert">{error}</p>}
           <p className="sr-only" role="status">{loading ? "Extracting workloads." : ""}</p>
           <div className="flex flex-wrap gap-2.5">
-            <button type="submit" className="action action-primary" disabled={!available || loading || !description.trim()}>
+            <button type="submit" className="action action-primary" disabled={!available || loading || !description.trim() || tooLong}>
               {loading ? "Extracting workloads…" : "Extract workloads"}<ArrowRight size={17} aria-hidden="true" />
             </button>
             {loading && <button type="button" className="action action-secondary" onClick={cancel}>Cancel extraction</button>}
