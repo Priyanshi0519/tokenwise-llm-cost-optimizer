@@ -14,6 +14,8 @@ import { createCalculationRunner } from "@/calculator/worker-client";
 import { AiIntake } from "./ai-intake";
 import { fieldId } from "./fields";
 import { Results } from "./report";
+import { LeadForm } from "./lead-form";
+import { intentByClassification } from "@/leads/contract";
 import { Review, SpendingPanel } from "./workload-review";
 import { WorkloadCard } from "./workload-card";
 
@@ -84,6 +86,7 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
   const [mode, setMode] = useState<"manual" | "ai">("manual");
   const [showErrors, setShowErrors] = useState(false);
   const [completed, setCompleted] = useState<CompletedCalculation | null>(null);
+  const [calculationRun, setCalculationRun] = useState(0);
   const [working, setWorking] = useState(false);
   const [runtimeError, setRuntimeError] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -223,6 +226,7 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
     runner.run(evaluated.submission, calculation => {
       setWorking(false);
       setCompleted({ source, calculation });
+      setCalculationRun(run => run + 1);
       setAnnouncement("Calculation complete.");
       goTo("results");
     }, message => {
@@ -238,6 +242,7 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
       setMode("manual");
     }
     stop();
+    setCompleted(null);
     setRuntimeError("");
     setShowErrors(!evaluated.canReview);
     goTo("entry");
@@ -249,6 +254,12 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
   }
 
   const canAdd = form.workloads.length < MAX_WORKLOADS;
+  const leadClassification = calculation?.classification;
+  const actions = !working && evaluated.submission && calculation?.result.kind === "success" &&
+    leadClassification && leadClassification !== "incomplete" ? {
+      [leadClassification]: <LeadForm key={calculationRun} result={calculation.result}
+        submission={evaluated.submission} intent={intentByClassification[leadClassification]} />,
+    } : undefined;
   const reviewButton = <button type="submit" form="workload-entry" className="action action-primary">Review workloads<ArrowRight size={17} aria-hidden="true" /></button>;
   const calculationButton = <button type="button" className="action action-primary" onClick={calculate} disabled={working || !evaluated.submission}>
     {working ? "Calculating…" : step === "results" ? "Recalculate" : "Calculate savings"}
@@ -346,7 +357,7 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
             </div>
           </div>
           <Results calculation={calculation} names={new Map(evaluated.lines.map(({ line, name }, index) => [line.id, name || `Workload ${index + 1}`]))}
-            onEdit={edit} />
+            onEdit={edit} actions={actions} />
         </section>
       )}
       <dialog ref={confirmDialog} className="calc-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-help" onClose={() => setPendingIntake(null)}>

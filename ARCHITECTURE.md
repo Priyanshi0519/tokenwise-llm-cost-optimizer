@@ -2,7 +2,7 @@
 
 ## Scope and trust
 
-The manual calculator, worker, catalogue and deterministic engines run independently of AI intake. They need no network authorization. The only live path is `POST /api/ai-intake` through the server-only composition in `src/ai-intake/live.ts`. Browser code sees a boolean and the existing draft/error contract. It replaces a draft only after a successful validated response and any required user confirmation.
+The manual calculator, worker, catalogue and deterministic engines run independently of AI intake. They need no network authorization. The live extraction path is `POST /api/ai-intake` through the server-only composition in `src/ai-intake/live.ts`. Browser code sees a boolean and the existing draft/error contract. It replaces a draft only after a successful validated response and any required user confirmation.
 
 The owner intends to spend **$0**. Keep Groq and Upstash on unbilled Free plans. The Free plan is the primary protection against charges. The $5 ceiling accounts for synchronous list-price-equivalent usage by this application. It does not track other clients or keys in the same organization or detect pricing and plan changes. Use a dedicated key and recheck the plan and quotas before enabling.
 
@@ -88,3 +88,59 @@ There is no rewrite or database reset. Roll out the new reader while intake is d
 Check sanitized server events for admission, denial, timeout, retention, reconciliation and invariant violations. They exclude credentials, raw addresses, prompts and provider bodies. Disable intake immediately on a bound violation, uncertain Redis durability or suspected price drift. If Redis cannot persist an incident, the server error log is the remaining evidence and a distributed halt cannot be guaranteed after recovery. Inspect the incident privately, correct the assumptions and account for any excess. Keep intake disabled through the affected windows or restore verified accounting before an operator clears the halt flag. Never flush active limits to restore availability.
 
 Provider limits, pricing, service plans, time windows and reasoning accounting can change. A timeout cannot guarantee provider cancellation. No application can recover an unseen response after a crash. Abuse can consume the free Redis operation allowance even when ingress blocks extraction. A Redis outage or exhausted allowance disables AI while manual editing and calculation remain available.
+## Report persistence and leads
+
+```mermaid
+flowchart LR
+  Browser[Calculator worker and results form] -->|Reviewed digest, engine inputs and contact| Route[POST /api/leads]
+  Route -->|One atomic Lua rate check| Redis[Upstash lead namespace]
+  Route -->|Same deterministic engine and catalogue| Report[Strict public report v1]
+  Report --> RPC[Server-only Supabase RPC]
+  RPC -->|Single transaction| Reports[(reports)]
+  RPC -->|Single transaction| Leads[(leads)]
+```
+
+| Table | Columns and integrity rules |
+| --- | --- |
+| `reports` | UUID primary key, unique random v4 `public_id`, integer `schema_version`, bounded `report_data` JSONB, `catalogue_as_of` date and creation timestamp. |
+| `leads` | UUID primary key, unique report foreign key with cascade deletion, unique submission UUID and request fingerprint, normalized email, optional company, role and constrained spend band, intent, explicit alert consent, nullable consent timestamp, acknowledgement and creation timestamps. |
+
+The [single migration](supabase/migrations/20261223000100_reports_and_leads.sql) enables RLS on both tables with
+zero policies and revokes table access from `PUBLIC`, `anon`, `authenticated` and `service_role`. This overrides
+default grants on the new objects without changing project-wide default privileges. The database owner retains
+operator access. Only `service_role` receives permission to execute the write RPC. The function uses a fixed empty
+search path, qualified relations, static SQL and table constraints. The request handler applies the full nested
+validation before it invokes the database. Supabase secret keys can bypass RLS, so keep them server-only.
+[Supabase access control](https://supabase.com/docs/guides/api/securing-your-api)
+
+The server accepts JSON up to 48 KiB and a maximum of 20 validated engine workloads. It reconstructs dates,
+validates catalogue membership and current usage, and calls the same engine with the reviewed preferences and
+assumptions. It compares the catalogue date, calculation version and digest of the allowlisted report with the
+reviewed estimate before writing. Update the calculation version when calculation semantics change. Submitted
+totals and unknown fields are rejected. Partial and unresolved portfolios keep their visible estimates and require
+every workload to be priced before saving. The server derives intent from operational monthly savings. Below
+$50 requires price-alert opt-in, $50 through $1,000 saves a report, and above $1,000 records consultation interest.
+
+The report stores USD portfolio and workload totals, signed operational attribution, generic workload labels,
+catalogue model keys, task and quality enums, selected plan modes, conditional routing and commitment scenarios,
+the top three eligible alternatives, catalogue dates and pricing references. It excludes contact information,
+original names and IDs, raw descriptions and prompts, free-form explanations and internal security state. The
+public contract lives in `src/leads/public-report.ts`. The browser holds contact details only in the mounted form.
+
+The Redis gate charges up to five attempts per IP in a ten-minute window starting at the first attempt, configurable
+from 1 to 20. It shares the existing trusted client identity checks and HMAC secret, with a dedicated
+`tokenwise:{leads}:v1:ip:` key namespace. Each attempt uses one Lua operation. Direct Vercel production ingress
+uses the platform's trusted IP header. Local development shares one bucket. Missing identity or Redis failures
+return 503. Rate-limited requests return 429 with `Retry-After`. AI reservations, token quotas and the monetary
+budget do not participate.
+
+Each submission UUID serializes writes under a transaction-scoped advisory lock. The stored SHA-256 fingerprint
+binds that UUID to the normalized request. The RPC returns the prior success for an equivalent retry and a conflict
+for a changed payload. A failed lead insert rolls back the report insert. The unique public UUID constraint and a
+bounded collision retry prevent overwrites. The client keeps its submission UUID for retries with unchanged form
+values and aborts pending requests when the result is replaced. A request that already reached the database can
+still complete. The form only shows success after a confirmed database response.
+
+For Prompt 12, add a restricted server lookup by `public_id` that validates the versioned payload on read.
+Use the payload alone for the public page and social previews. Keep email delivery in a private server path with
+its own delivery idempotency and use the stored intent and consent when deciding what to send.

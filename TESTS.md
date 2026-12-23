@@ -2,6 +2,48 @@
 
 Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `git diff --check`. Leave `AI_INTAKE_ENABLED=false`. The ordinary test suite requires no live credentials.
 
+## Prompt 11 lead capture
+
+Run `npm.cmd test -- tests/leads.test.ts` in PowerShell. The tests exercise report projection and privacy,
+server recomputation and mismatch handling, lead validation and intent, sanitized RPC transport, identifier
+generation, retry and conflict behavior with a mocked writer, and the lead Lua window with simulated Redis.
+Headless Chrome at 360 and 1440 CSS pixels verified that the form appears after results, fits the viewport,
+validates fields, disables duplicate submissions, preserves results on failure, retries with the same UUID and
+ignores stale responses after editing. Database responses were mocked. The transaction and database privileges
+can be checked separately with the opt-in SQL below.
+
+## Opt-in Supabase verification
+
+1. Confirm the project is Free, AI intake is disabled and you have approval for fictional test writes.
+   Apply [20261223000100_reports_and_leads.sql](supabase/migrations/20261223000100_reports_and_leads.sql) first
+   in the Supabase SQL Editor if it has not been applied already.
+2. Paste and run the entire [smoke_leads.sql](supabase/smoke_leads.sql) script in a new SQL Editor query. It
+   verifies migration availability, browser-role ACLs, RLS, service-role execution, both inserts, replay and
+   conflict handling, separation of contact data and rollback on failure. Its final `ROLLBACK` removes all
+   fictional records it inserted. Expect `TokenWise smoke passed and fictional records rolled back`.
+3. For a separate approved end-to-end submission, configure the server variables and follow the example workflow
+   in [README.md](README.md#enable-report-saving-and-lead-capture). Pick a fresh fictional email and use it in
+   the following query. Expect a single row, `report` intent, false alert consent, schema version 1, and one
+   workload. No live verification runs as part of `npm test`.
+
+```sql
+select r.id as test_report_id, l.intent, l.alert_consent, r.schema_version,
+       jsonb_array_length(r.report_data -> 'workloads') as workloads
+from public.leads l join public.reports r on r.id = l.report_id
+where l.email = 'tokenwise-p11-20261223-01@example.invalid';
+```
+
+4. With approval to remove the test row, substitute its exact report UUID and the same fictional email below.
+   The report deletion cascades only to its associated lead. Expect one returned ID.
+
+```sql
+delete from public.reports r using public.leads l
+where r.id = l.report_id
+  and r.id = '<exact test_report_id>'::uuid
+  and l.email = 'tokenwise-p11-20261223-01@example.invalid'
+returning r.id;
+```
+
 ## Prompt 10 dashboard coverage
 
 The offline suite passed 465 tests, including the 448 baseline cases and 17 dashboard cases. The opt-in Redis test was skipped.

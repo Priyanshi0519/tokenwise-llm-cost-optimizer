@@ -1,5 +1,30 @@
 # TokenWise
 
+## Enable report saving and lead capture
+
+1. In your existing Supabase Free project, keep the Data API enabled. Open **SQL Editor → New query**, paste the
+   entire [20261223000100_reports_and_leads.sql](supabase/migrations/20261223000100_reports_and_leads.sql)
+   migration, and run it once as the database owner. This is the only Prompt 11 migration. Use a dedicated
+   TokenWise project without existing `public.reports` or `public.leads` tables.
+2. In the server environment, set `SUPABASE_URL` to the HTTPS project URL and `SUPABASE_SECRET_KEY` to the
+   **Secret key** from **Settings → API Keys**. Keep both values server-only. Use the existing
+   `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and `AI_IP_HMAC_SECRET`. Set
+   `LEADS_PER_IP_PER_10_MINUTES` only to override the default of 5. Keep `AI_INTAKE_ENABLED=false`.
+   [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys)
+3. Start local development with `npm.cmd run dev` in Windows PowerShell, or deploy using direct Vercel
+   production ingress. Open `/calculator`, choose **Load example → Review workloads → Calculate savings**.
+   Confirm the results are visible and show $225 in projected monthly savings.
+4. For an approved live submission, enter a unique fictional address such as
+   `tokenwise-p11-20261223-01@example.invalid`, leave optional fields empty, acknowledge the shareable report
+   and click **Save my report** once. Expect **Report saved successfully**. Use the bounded checks and exact
+   cleanup in [TESTS.md](TESTS.md#opt-in-supabase-verification).
+
+Missing or unavailable database or Redis configuration only affects lead capture. Saving requires a complete
+estimate and acknowledgement that anyone with a future link may see the financial estimates and recommendations.
+Contact fields are stored separately. The app records interest in future alerts or a Meterline consultation when
+appropriate. Prompt 12 can add public links, email delivery and social previews. See
+[database architecture](ARCHITECTURE.md#report-persistence-and-leads).
+
 TokenWise is an early-stage LLM Cost Optimizer project. It includes a validated pricing and quality catalogue and deterministic engines for estimating text workload costs and evaluating savings. The planned product will help developers, engineering teams, and founders explore ways to reduce API expenditure.
 
 ## Local setup

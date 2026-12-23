@@ -15,6 +15,8 @@ export async function fakeRedis() {
       if expires[key] and ms >= expires[key] then data[key], expires[key] = nil, nil end
       local row = data[key]
       if cmd == 'GET' then return row or false end
+      if cmd == 'PTTL' then return expires[key] and expires[key] - ms or (row and -1 or -2) end
+      if cmd == 'INCR' then data[key] = tostring((tonumber(row) or 0) + 1) return tonumber(data[key]) end
       if cmd == 'SET' then
         if b == 'NX' and row then return false end
         data[key] = a

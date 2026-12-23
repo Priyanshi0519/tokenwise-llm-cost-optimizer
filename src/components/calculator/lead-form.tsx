@@ -1,0 +1,150 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { Calculation } from "@/calculator/calculation";
+import type { CalculatorSubmission } from "@/calculator/validation";
+import {
+  contactSchema, portfolioForSubmission, reviewedReport, spendBands, type LeadIntent,
+} from "@/leads/contract";
+import { projectPublicReport } from "@/leads/public-report";
+
+const copy = {
+  report: ["Save my report", "Report saved successfully.", "save your estimate"],
+  price_alert: ["Register interest in price-drop alerts", "Your price-drop alert interest has been registered.", "record your interest in future price-drop alerts"],
+  consultation: ["Request a consultation", "Your consultation request has been received.", "record your interest in a Meterline consultation"],
+} as const;
+
+const failureMessages: Record<string, string> = {
+  rate_limited: "Too many attempts. Wait a few minutes and try again.",
+  report_version_mismatch: "This estimate has changed. Recalculate before submitting.",
+  report_unresolved: "Finish pricing every workload and recalculate before submitting.",
+  submission_conflict: "This submission conflicts with a previous one. Recalculate to start a new submission.",
+};
+const temporaryFailure = "Saving is temporarily unavailable. Your estimate is still here. Try again.";
+
+export function LeadForm({ result, submission, intent }: {
+  result: Extract<Calculation["result"], { kind: "success" }>;
+  submission: CalculatorSubmission;
+  intent: LeadIntent;
+}) {
+  const [pending, setPending] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const active = useRef<AbortController | null>(null);
+  const lastAttempt = useRef<{ contact: string; id: string } | null>(null);
+  const [button, success, purpose] = copy[intent];
+
+  useEffect(() => () => active.current?.abort(), []);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (active.current || saved) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const contact = contactSchema.safeParse({
+      intent, email: data.get("email"), company: data.get("company"), role: data.get("role"),
+      spendBand: data.get("spendBand") || undefined, acknowledged: data.has("acknowledged"),
+      alertConsent: data.has("alertConsent"),
+    });
+    setError("");
+    if (!contact.success) {
+      const errors: Record<string, string> = {};
+      for (const { path, message } of contact.error.issues) errors[String(path[0])] ??= message;
+      setFields(errors);
+      const first = Object.keys(errors)[0];
+      form.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+      return;
+    }
+    setFields({});
+    const controller = new AbortController();
+    active.current = controller;
+    setPending(true);
+    try {
+      const contactKey = JSON.stringify(contact.data);
+      if (lastAttempt.current?.contact !== contactKey) {
+        lastAttempt.current = { contact: contactKey, id: crypto.randomUUID() };
+      }
+      const reviewed = await reviewedReport(projectPublicReport(result));
+      if (controller.signal.aborted) return;
+      const response = await fetch("/api/leads", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
+        body: JSON.stringify({
+          idempotencyId: lastAttempt.current.id, reviewed,
+          portfolio: portfolioForSubmission(submission), contact: contact.data,
+        }),
+      });
+      const body: { code?: string } = await response.json();
+      if (controller.signal.aborted) return;
+      if (response.ok && body.code === "saved") {
+        lastAttempt.current = null;
+        setSaved(true);
+      } else setError(Object.hasOwn(failureMessages, body.code ?? "") ? failureMessages[body.code!] : temporaryFailure);
+    } catch {
+      if (!controller.signal.aborted) setError(temporaryFailure);
+    } finally {
+      if (!controller.signal.aborted) setPending(false);
+      active.current = null;
+    }
+  }
+
+  function field(name: string) {
+    return { id: `lead-${name}`, name, "aria-invalid": !!fields[name],
+      "aria-describedby": fields[name] ? `lead-${name}-error` : undefined };
+  }
+  function fieldError(name: string) {
+    return fields[name] && <p className="calc-error" id={`lead-${name}-error`}>{fields[name]}</p>;
+  }
+
+  return (
+    <div className="w-full min-w-0 space-y-3">
+      {saved ? <p role="status" className="font-semibold text-brand-dark">{success}</p> :
+        <form className="space-y-4" onSubmit={submit} noValidate aria-label={button} aria-describedby="lead-privacy">
+          <p id="lead-privacy" className="text-sm text-slate-600">
+            We store your email and any company, role and spending band you provide to {purpose}.
+            The shareable report contains financial estimates and model recommendations. Contact information and original
+            workload names are excluded. Anyone with a future report link may be able to view the estimate.
+          </p>
+          <fieldset disabled={pending} className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {([
+                ["email", "Email", "email", "email", 254],
+                ["company", "Company (optional)", "text", "organization", 120],
+                ["role", "Role (optional)", "text", "organization-title", 100],
+              ] as const).map(([name, label, type, autocomplete, maxLength]) => <div className="min-w-0" key={name}>
+                <label className="calc-label" htmlFor={`lead-${name}`}>{label}</label>
+                <input className="calc-control" {...field(name)} type={type} autoComplete={autocomplete} maxLength={maxLength} required={name === "email"} />
+                {fieldError(name)}
+              </div>)}
+              <div className="min-w-0">
+                <label className="calc-label" htmlFor="lead-spendBand">Monthly AI spending (optional)</label>
+                <select className="calc-control" {...field("spendBand")} defaultValue="">
+                  <option value="">Choose a range</option>
+                  {Object.entries(spendBands).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+                {fieldError("spendBand")}
+              </div>
+            </div>
+            {intent === "price_alert" && <div>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand-dark" {...field("alertConsent")} required />
+                I opt in to receive price-drop alerts when they become available.
+              </label>
+              {fieldError("alertConsent")}
+            </div>}
+            <div>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand-dark" {...field("acknowledged")} required />
+                I understand what is saved and agree to store a shareable report.
+              </label>
+              {fieldError("acknowledged")}
+            </div>
+            <button className="action action-primary" type="submit">{pending ? "Saving…" : button}</button>
+          </fieldset>
+          {error && <p className="calc-error" role="alert">{error}</p>}
+          <p className="sr-only" role="status">{pending ? "Saving your submission." : ""}</p>
+        </form>}
+    </div>
+  );
+}
