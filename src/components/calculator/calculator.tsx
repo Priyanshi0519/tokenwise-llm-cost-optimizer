@@ -13,7 +13,8 @@ import { confirmIntake, reviewForWorkload } from "@/calculator/provenance";
 import { createCalculationRunner } from "@/calculator/worker-client";
 import { AiIntake } from "./ai-intake";
 import { fieldId } from "./fields";
-import { Results, Review, SpendingPanel } from "./report";
+import { Results } from "./report";
+import { Review, SpendingPanel } from "./workload-review";
 import { WorkloadCard } from "./workload-card";
 
 const steps = [["entry", "Workloads"], ["review", "Review"], ["results", "Results"]] as const;
@@ -105,7 +106,7 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
   useEffect(() => {
     if (headingFocus.current) {
       headingFocus.current = false;
-      stepTitle.current?.focus();
+      if (!pendingField.current) stepTitle.current?.focus();
     }
   }, [step]);
   useEffect(() => {
@@ -113,7 +114,7 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
       document.getElementById(pendingField.current)?.focus();
       pendingField.current = null;
     }
-  }, [form]);
+  }, [form, step]);
   useEffect(() => () => runner.cancel(), [runner]);
 
   function goTo(next: Step) {
@@ -230,7 +231,12 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
     });
   }
 
-  function edit() {
+  function edit(workloadId?: string) {
+    const line = form.workloads.find(workload => workload.id === workloadId);
+    if (line) {
+      pendingField.current = fieldId(line, "modelKey");
+      setMode("manual");
+    }
     stop();
     setRuntimeError("");
     setShowErrors(!evaluated.canReview);
@@ -303,7 +309,7 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
                 <h2 id="review-heading" tabIndex={-1} ref={stepTitle}>Review workloads</h2>
                 <p>Check your usage inputs and scenario assumptions before calculating.</p>
               </div>
-              <button type="button" className="action action-secondary" onClick={edit}><ArrowLeft size={17} aria-hidden="true" />Edit workloads</button>
+              <button type="button" className="action action-secondary" onClick={() => edit()}><ArrowLeft size={17} aria-hidden="true" />Edit workloads</button>
             </div>
             <Review lines={evaluated.lines} preferences={form.preferences} intake={form.intake} />
             {form.intake && <div className="calc-card calc-card-body">
@@ -334,12 +340,13 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
               <p>Estimated costs and recommendations for your submitted workloads.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="action action-secondary" onClick={edit}><ArrowLeft size={17} aria-hidden="true" />Edit workloads</button>
+              <button type="button" className="action action-secondary" onClick={() => edit()}><ArrowLeft size={17} aria-hidden="true" />Edit workloads</button>
               {calculationButton}
               <button type="button" className="action action-secondary" onClick={() => confirm("reset")}><RotateCcw size={16} aria-hidden="true" />Start over</button>
             </div>
           </div>
-          <Results calculation={calculation} entries={evaluated.lines} />
+          <Results calculation={calculation} names={new Map(evaluated.lines.map(({ line, name }, index) => [line.id, name || `Workload ${index + 1}`]))}
+            onEdit={edit} />
         </section>
       )}
       <dialog ref={confirmDialog} className="calc-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-help" onClose={() => setPendingIntake(null)}>

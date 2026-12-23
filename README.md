@@ -42,7 +42,17 @@ Run `npm run dev` and open [the calculator](http://localhost:3000/calculator). E
 - Each submission starts a dedicated browser worker. Rapid repeats are ignored while it runs. Editing, clearing or leaving the calculator cancels the worker. Replies are accepted only from the active worker, and each result belongs to its submitted draft. Worker errors and a 30-second response timeout release the worker and allow a retry.
 - After hydration, the calculator restores editable inputs, advanced assumptions, preferences and stable workload IDs from versioned browser storage. It saves only changes to the validated draft shape. A corrupt or unsupported save opens a blank form with a notice, and blocked storage still allows in-page calculation. Clearing removes the saved draft when storage is available. Results and step position are kept in memory, so reloads return to entry.
 
-Run `npm test -- tests/calculator.test.ts tests/calculator-worker.test.ts` for form, integration and worker lifecycle tests. For a browser check, load the example, reload to verify restoration, select **Review workloads**, and calculate. With the 2026-12-21 snapshot, the example costs $900 monthly at standard rates and $675 with the recommended plan. Add a DeepSeek workload with scheduling left blank to exercise partial pricing. Visual verification at 360, 390, 768, 1024 and 1440 px, full keyboard traversal and screen-reader announcements remain open.
+Run `npm test -- tests/calculator.test.ts tests/calculator-worker.test.ts tests/calculator-report.test.ts` for form, worker and results coverage.
+
+## Optimisation dashboard
+
+Load the example, select **Review workloads**, and calculate. With the 2026-12-21 snapshot, the report shows $900 current and $675 optimised monthly costs, with $225 monthly and $2,700 annual savings (25%). Complete portfolios with positive savings lead with the annual projection. Zero baselines have an unavailable percentage. A partial report labels its monthly figures as subtotals for priced workloads and offers an edit action for each affected workload. A fully unresolved report shows pricing guidance in place of the summary figures and charts.
+
+The report uses horizontal CSS bars with visible labels and USD values. The attribution chart presents the engine's marginal changes in order: model switching, routing, caching and batching. Negative contributions extend left of zero. Conditional routing and capacity scenarios sit in a separate section. Workload recommendations identify the models and task quality tiers, with expandable standard uncached alternatives, assumptions and evidence. Pricing notes give the verification date and official pricing links for models in the report. Native disclosures support keyboard operation, with visible focus indicators and text for each chart value.
+
+The report uses the engine's CTA classification. Savings below $50 show price-drop alert information, savings from $50 through $1,000 link to the recommendations, and savings above $1,000 show how to prepare for a Meterline consultation. Incomplete reports guide users back to the editor. The `Results` component consumes the existing calculation, display names and edit callback. Prompt 11 can supply actions through `ReportActions` when lead capture or delivery is available. Keep persistence, public identity and email delivery at that integration boundary. Before sharing a report publicly, use a public payload with safe workload labels and keep contact information in the lead record.
+
+The production dashboard was checked in headless Chrome at 360, 390, 768, 1024 and 1440 CSS px. See [dashboard verification](TESTS.md#prompt-10-dashboard-coverage) for the checks and remaining coverage.
 
 ## AI-assisted workload intake
 
@@ -75,7 +85,7 @@ Browser storage v2 reads v1 manual drafts and retains stable IDs, editable field
 
 Run the mocked provider, route and calculator intake tests with `npm test -- tests/ai-intake.test.ts tests/groq-intake.test.ts tests/ai-intake-route.test.ts`. These tests use fixture descriptions and synthetic credentials. Run `npm test` for the complete suite.
 
-This phase provides a preliminary report for text workloads. The calculator uses the local research snapshot and assumes representative token averages, usage and schedules. Validate quality, latency and provider terms on real traffic. The full results dashboard, lead capture and report sharing are planned for later phases.
+The calculator uses the local research snapshot and assumes representative token averages, usage and schedules. Validate quality, latency and provider terms on real traffic.
 
 ## Pricing and quality catalogue
 

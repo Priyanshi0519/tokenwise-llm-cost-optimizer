@@ -2,6 +2,15 @@
 
 Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `git diff --check`. Leave `AI_INTAKE_ENABLED=false`. The ordinary test suite requires no live credentials.
 
+## Prompt 10 dashboard coverage
+
+The offline suite passed 465 tests, including the 448 baseline cases and 17 dashboard cases. The opt-in Redis test was skipped.
+
+- `calculator-report.test.ts` renders the report with React and Vitest. It checks the $900 to $675 and multi-workload examples, zero baseline and null percentage, zero and negative savings, sub-cent and large amounts, partial and fully unresolved pricing, signed attribution in engine order, conditional scenario separation, eligible alternatives, task quality tiers, CTA thresholds and invalidation after editing.
+- Headless Chrome rendered the production calculator at 360, 390, 768, 1024 and 1440 CSS px with report disclosures opened. Browser checks found no horizontal page or chart overflow and measured visible dashboard buttons and disclosure controls at 44 px or taller. The 390 and 1440 px views were also inspected visually.
+- The browser run restored a saved draft, calculated the example through the worker and confirmed all five summary values. It checked that the $225 batch contribution was operational while the $90 commitment amount stayed separate. It also exercised a long workload name and partial and fully unresolved reports at 360 px. The targeted edit button focused the affected model field. An input change announced that previous results were cleared, and a fresh calculation used the new input.
+- Accessibility checks covered result heading focus, headings in Chrome's accessibility tree, keyboard activation of native disclosures and visible keyboard focus. Full keyboard traversal, a screen-reader session, contrast auditing and testing in other browsers remain open.
+
 ## Offline security coverage
 
 - `security-config.test.ts` and `budget.test.ts` exercise strict configuration, IP normalization and privacy, sanitized REST failures, catalogue checks, integer rounding, usage and over-bound detection.

@@ -148,11 +148,51 @@ summary::-webkit-details-marker { display: none; }
 .calc-dl > div { @apply flex flex-wrap justify-between gap-x-3 gap-y-0.5; }
 .calc-dl dt { @apply min-w-0 text-slate-600 wrap-anywhere; }
 .calc-dl dd { @apply min-w-0 font-semibold wrap-anywhere tabular-nums; }
-.calc-metrics { @apply grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5; }
-.calc-metrics div { @apply min-w-0 rounded-lg border border-line bg-surface p-3; }
-.calc-metrics dt { @apply text-xs font-semibold text-slate-700; }
-.calc-metrics dd { @apply mt-1 text-2xl font-bold tracking-tight wrap-anywhere tabular-nums; }
-.calc-metrics .calc-metric-accent { @apply border-emerald-100 bg-mint text-emerald-900; }
+.result-dashboard { @apply grid min-w-0 gap-5 wrap-anywhere sm:gap-6; }
+.result-surface { @apply min-w-0 rounded-xl border border-line bg-white shadow-xs; }
+.result-highlight { @apply space-y-1 rounded-t-xl border-b border-line bg-mint p-4 sm:px-6 sm:py-5; }
+.result-highlight h3 { @apply text-sm font-bold text-emerald-950; }
+.result-annual { @apply text-4xl leading-tight font-bold tracking-tight text-emerald-950 tabular-nums sm:text-5xl; }
+.result-metrics { @apply grid grid-cols-2 gap-px rounded-b-xl bg-line md:grid-cols-4; }
+.result-metrics > div { @apply min-w-0 bg-white px-4 py-3 sm:px-6; }
+.result-metrics > div:first-child { @apply md:rounded-bl-xl; }
+.result-metrics > div:last-child { @apply rounded-br-xl; }
+.result-metrics dt, .result-workload-costs dt, .result-models dt { @apply text-xs font-semibold text-slate-700; }
+.result-metrics dd { @apply mt-1 text-lg font-bold tracking-tight tabular-nums sm:text-2xl; }
+.result-chart-grid { @apply grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]; }
+.result-panel { @apply grid content-start gap-4 p-4 sm:p-5; }
+.result-panel h3, .result-workload-list > h3, .result-next h3 { @apply text-lg font-bold tracking-tight; }
+.result-panel > :is(div, figcaption) > p { @apply mt-1 text-sm text-slate-600; }
+.result-chart-label { @apply flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-sm; }
+.result-chart-label dd { @apply min-w-0 font-bold tabular-nums; }
+.result-chart-track { @apply relative mt-1.5 h-2.5 rounded bg-slate-100; }
+.result-chart-track > div { @apply absolute h-full rounded-sm; }
+.result-chart-signed::after { content: ""; @apply absolute inset-y-0 left-1/2 border-l border-slate-500; }
+.result-workload-list { @apply grid gap-3; }
+.result-workload-list > h3 { @apply scroll-mt-4; }
+.result-workload { @apply space-y-4 p-4 sm:p-5; }
+.result-workload-heading { @apply flex flex-wrap items-start justify-between gap-2; }
+.result-workload-heading h4 { @apply text-base font-bold; }
+.result-workload-heading p { @apply mt-0.5 text-sm text-slate-600; }
+.result-neutral-chip { @apply rounded-full border border-line bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-700; }
+.result-workload-costs { @apply grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg bg-surface px-3 py-2.5 sm:grid-cols-3; }
+.result-workload-costs dd { @apply mt-1 font-bold tabular-nums; }
+.result-workload-costs dd span { @apply text-sm font-semibold text-slate-700; }
+.result-models { @apply grid gap-x-5 gap-y-2 sm:grid-cols-2; }
+.result-models dd { @apply mt-1 text-sm font-semibold; }
+.result-models .result-model-tier { @apply block text-xs font-medium text-slate-600; }
+.result-strategies { @apply space-y-2 border-t border-line pt-3 text-sm text-slate-700; }
+.result-warnings { @apply list-disc space-y-1 rounded-lg border border-amber-200 bg-amber-50 py-2 pr-3 pl-7 text-sm text-amber-950; }
+.result-notes { @apply list-disc space-y-2 pl-5 text-sm text-slate-700; }
+.result-alternative { @apply grid gap-x-4 gap-y-2 py-3 text-sm text-slate-700 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)]; }
+.result-alternative-evidence { @apply space-y-1 sm:col-span-2; }
+.result-source { @apply inline-flex min-h-11 items-center py-1 text-sm font-semibold text-brand-dark underline underline-offset-2; }
+.result-next { @apply grid justify-items-start gap-2 rounded-xl border border-emerald-100 bg-mint p-4 sm:p-5; }
+.result-next p { @apply text-sm text-slate-700; }
+.result-next .calc-disclosure { @apply max-w-full; }
+.result-next .calc-disclosure > summary { @apply bg-brand-dark text-white hover:bg-emerald-900; }
+.result-next .calc-disclosure > summary svg { @apply text-white; }
+.result-dashboard .action { @apply max-w-full whitespace-normal; }
 .calc-icon-button { @apply grid size-11 cursor-pointer place-items-center rounded-lg text-slate-600 hover:bg-mint hover:text-emerald-900; }
 .calc-main button.action:not(:disabled) { @apply cursor-pointer; }
 .calc-main button:disabled { @apply cursor-not-allowed opacity-50; }
