@@ -17,13 +17,13 @@ export function ReportNextSteps({ classification, onEdit, actions }: {
         <button type="button" className="action action-primary" onClick={onEdit}>Edit workloads</button>
       </> : classification === "meterline_consultation" ? <>
         <h3 id="report-next-steps">Meterline consultation</h3>
-        <p>Your projected operational savings exceed $1,000 per month. Prepare a rollout plan with quality, latency and billing checks.</p>
+        <p>Your projected operational savings exceed $1,000 per month. Save the report and record your consultation interest.</p>
         {actions?.meterline_consultation ?? <Disclosure title="Prepare for a Meterline consultation">
           <p>Booking will be available in a future release. Gather representative requests, a recent usage breakdown and your rollout constraints.</p>
         </Disclosure>}
       </> : classification === "low_savings_price_alert" ? <>
         <h3 id="report-next-steps">Price-drop alerts</h3>
-        <p>Your projected operational savings are below $50 per month. Check whether the potential savings justify changing your setup.</p>
+        <p>Your projected operational savings are below $50 per month. Save the report and register interest in future price-drop alerts.</p>
         {actions?.low_savings_price_alert ?? <Disclosure title="About price-drop alerts">
           <p>Alert sign-up will be available in a future release. Revisit this estimate as model prices or usage change.</p>
         </Disclosure>}

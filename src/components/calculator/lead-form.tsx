@@ -7,9 +7,11 @@ import {
   contactSchema, portfolioForSubmission, reviewedReport, spendBands, type LeadIntent,
 } from "@/leads/contract";
 import { projectPublicReport } from "@/leads/public-report";
+import { savedReportSchema, type SavedReport } from "@/leads/delivery-contract";
+import { SavedReportActions } from "./saved-report-actions";
 
 const copy = {
-  report: ["Save my report", "Report saved successfully.", "save your estimate"],
+  report: ["Save my report", "", "save your estimate"],
   price_alert: ["Register interest in price-drop alerts", "Your price-drop alert interest has been registered.", "record your interest in future price-drop alerts"],
   consultation: ["Request a consultation", "Your consultation request has been received.", "record your interest in a Meterline consultation"],
 } as const;
@@ -28,7 +30,7 @@ export function LeadForm({ result, submission, intent }: {
   intent: LeadIntent;
 }) {
   const [pending, setPending] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<SavedReport | null>(null);
   const [error, setError] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
   const active = useRef<AbortController | null>(null);
@@ -69,18 +71,22 @@ export function LeadForm({ result, submission, intent }: {
       if (controller.signal.aborted) return;
       const response = await fetch("/api/leads", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]),
         body: JSON.stringify({
           idempotencyId: lastAttempt.current.id, reviewed,
           portfolio: portfolioForSubmission(submission), contact: contact.data,
         }),
       });
-      const body: { code?: string } = await response.json();
+      const body: unknown = await response.json();
       if (controller.signal.aborted) return;
-      if (response.ok && body.code === "saved") {
+      const confirmation = savedReportSchema.safeParse(body);
+      if (response.ok && confirmation.success) {
         lastAttempt.current = null;
-        setSaved(true);
-      } else setError(Object.hasOwn(failureMessages, body.code ?? "") ? failureMessages[body.code!] : temporaryFailure);
+        setSaved(confirmation.data);
+      } else {
+        const code = body && typeof body === "object" && "code" in body && typeof body.code === "string" ? body.code : "";
+        setError(Object.hasOwn(failureMessages, code) ? failureMessages[code] : temporaryFailure);
+      }
     } catch {
       if (!controller.signal.aborted) setError(temporaryFailure);
     } finally {
@@ -99,12 +105,13 @@ export function LeadForm({ result, submission, intent }: {
 
   return (
     <div className="w-full min-w-0 space-y-3">
-      {saved ? <p role="status" className="font-semibold text-brand-dark">{success}</p> :
+      {saved ? <SavedReportActions saved={saved} message={success} /> :
         <form className="space-y-4" onSubmit={submit} noValidate aria-label={button} aria-describedby="lead-privacy">
           <p id="lead-privacy" className="text-sm text-slate-600">
             We store your email and any company, role and spending band you provide to {purpose}.
             The shareable report contains financial estimates and model recommendations. Contact information and original
-            workload names are excluded. Anyone with a future report link may be able to view the estimate.
+            workload names are excluded. Anyone with the link can view the estimate. When email is enabled,
+            we send the report link to the address you enter.
           </p>
           <fieldset disabled={pending} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">

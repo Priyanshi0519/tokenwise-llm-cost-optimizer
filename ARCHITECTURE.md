@@ -105,7 +105,7 @@ flowchart LR
 | `reports` | UUID primary key, unique random v4 `public_id`, integer `schema_version`, bounded `report_data` JSONB, `catalogue_as_of` date and creation timestamp. |
 | `leads` | UUID primary key, unique report foreign key with cascade deletion, unique submission UUID and request fingerprint, normalized email, optional company, role and constrained spend band, intent, explicit alert consent, nullable consent timestamp, acknowledgement and creation timestamps. |
 
-The [single migration](supabase/migrations/20261223000100_reports_and_leads.sql) enables RLS on both tables with
+The [initial migration](supabase/migrations/20261223000100_reports_and_leads.sql) enables RLS on both tables with
 zero policies and revokes table access from `PUBLIC`, `anon`, `authenticated` and `service_role`. This overrides
 default grants on the new objects without changing project-wide default privileges. The database owner retains
 operator access. Only `service_role` receives permission to execute the write RPC. The function uses a fixed empty
@@ -141,6 +141,60 @@ bounded collision retry prevent overwrites. The client keeps its submission UUID
 values and aborts pending requests when the result is replaced. A request that already reached the database can
 still complete. The form only shows success after a confirmed database response.
 
-For Prompt 12, add a restricted server lookup by `public_id` that validates the versioned payload on read.
-Use the payload alone for the public page and social previews. Keep email delivery in a private server path with
-its own delivery idempotency and use the stored intent and consent when deciding what to send.
+### Shareable reports
+
+Apply [20261223000200_public_reports_and_email.sql](supabase/migrations/20261223000200_public_reports_and_email.sql)
+after the original migration and before deploying the updated app. It adds new RPCs and a delivery table without
+rewriting existing rows or replacing the original RPC. Older application instances can still save leads. Historical
+v1 reports can be opened by their existing public UUIDs, and migration creates no email jobs.
+
+`save_tokenwise_lead_v2` holds the same submission advisory lock as the original RPC and delegates to that
+function for the atomic report and lead insert, including UUID collision recovery. It then reads the actual
+persisted UUID. The service receives `{status: "conflict"}` or
+`{status: "saved", publicId, created, emailStatus}`. A replay returns the original UUID and any known delivery
+state. The browser success response contains only `code`, `publicId`, `reportUrl`, and `emailStatus`.
+The server builds the URL using `APP_BASE_URL`. An invalid origin fails the save request before writing.
+
+`get_tokenwise_public_report(uuid)` looks up one v4 UUID using the report index and projects
+`{schemaVersion, report}` or null. It reads the reports table alone. All RPCs use an empty search path, qualified
+relations and service-role-only grants. The browser has no direct database table access and there is no report
+listing. `readPublicReport` validates the input and response envelope, bounds the body to 132 KiB, checks the
+schema version, and parses every field using the strict public report allowlist. The page renders saved totals,
+model keys, plans and official pricing references using the original snapshot. The stored v1 schema contains
+no input-level usage assumptions, model display names, or quality evidence to render. Shared charts use text labels
+and amounts alongside decorative bars. `readPublicReport` and `formatReportSummary` are the server integration
+points for a future social preview.
+
+Report responses use `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer`, and noindex/nofollow
+metadata and headers. Reports are unlisted bearer links. Anyone with the URL can read the estimate.
+Next.js uses the report-specific not-found page for invalid and missing IDs. If the partial-prerendered shell
+already started streaming, the not-found UI can arrive with HTTP 200. Other lookup failures render an explicit
+unavailable page with a calculator link. Report GETs have no email side effects.
+
+### Transactional delivery
+
+The lead route awaits one bounded delivery attempt after saving. Only a newly created submission may start an
+attempt. The server calls `claim_tokenwise_report_email`, which atomically inserts a `sending` row with a unique
+report reference and returns the claim UUID and the private recipient from the persisted lead. That recipient is
+used only server-side. Delivery can then transition once to `accepted`, `failed`, or `unknown` using
+`settle_tokenwise_report_email`. The row is the single-attempt record, with the provider message ID on acceptance,
+a sanitized category on failure, and creation and update timestamps. RLS is enabled and direct grants are revoked.
+Disabled delivery creates no claim. Enabling email later leaves previous saves unchanged.
+
+After claiming, one Redis Lua operation reserves both the global and recipient allowance. Limits are 100 global
+and 2 per recipient per UTC day, expiring at midnight based on Redis time. Keys use a separate
+`tokenwise:{report-email}:v1` namespace and a domain-separated HMAC-SHA-256 of the normalized email using the
+existing server-only HMAC secret. The existing per-IP lead limit still applies. A missing or failed Redis check
+blocks dispatch, and provider attempts are never refunded, including ambiguous outcomes. AI quotas and budgets
+are independent.
+
+Brevo receives a single `POST /v3/smtp/email` with verified sender, stored recipient, HTML and text, and the
+database claim UUID as the documented `IdempotencyKey` in the payload's `headers` object. The API client uses a
+four-second timeout and no automatic retries. The app's persistent claim continues to prevent a retry after
+Brevo's short idempotency window, including after timeouts, duplicate responses, crashes, or failed settlement.
+A report saved before the process can claim delivery may never send. A process that stops after claiming can
+leave a row in `sending` permanently. These cases favor a single outbound attempt over guaranteed delivery.
+Brevo acceptance means the provider accepted the request for sending. There are no inbox delivery webhooks.
+The saved estimate and its share link remain available for every email outcome.
+[Brevo send API](https://developers.brevo.com/reference/send-transac-email)
+[Brevo idempotency](https://developers.brevo.com/changelog/2021/11/10)

@@ -7,6 +7,9 @@ import {
 } from "./contract";
 import { projectPublicReport } from "./public-report";
 import type { SaveLead } from "./supabase";
+import type { DeliverReport } from "./deliver-report";
+import { publicReportUrl } from "./app-origin";
+import type { EmailStatus } from "./delivery-contract";
 
 function reply(status: number, code: string, retryAfter?: number) {
   const headers = new Headers({ "Cache-Control": "no-store" });
@@ -17,9 +20,12 @@ function reply(status: number, code: string, retryAfter?: number) {
 export async function handleLead(request: Request, dependencies: {
   limit: ((headers: Headers) => Promise<number>) | null;
   save: SaveLead | null;
+  origin: string | null;
+  deliver: DeliverReport;
 }) {
   if (!dependencies.limit) return reply(503, "security_unavailable");
   if (!dependencies.save) return reply(503, "database_unavailable");
+  if (!dependencies.origin) return reply(503, "report_links_unavailable");
 
   try {
     const wait = await dependencies.limit(request.headers);
@@ -53,12 +59,24 @@ export async function handleLead(request: Request, dependencies: {
     return reply(409, "report_version_mismatch");
   }
 
+  let outcome: Awaited<ReturnType<SaveLead>>;
   try {
     // Zod emits fields in schema order and normalizes contact input before comparison.
     const canonicalPayload = JSON.stringify({ reviewed, portfolio, contact });
-    const outcome = await dependencies.save({ idempotencyId, canonicalPayload, report, contact });
-    return outcome === "saved" ? reply(200, "saved") : reply(409, "submission_conflict");
+    outcome = await dependencies.save({ idempotencyId, canonicalPayload, report, contact });
   } catch {
     return reply(503, "database_unavailable");
   }
+  if (outcome.status === "conflict") return reply(409, "submission_conflict");
+
+  const reportUrl = publicReportUrl(dependencies.origin, outcome.publicId);
+  let emailStatus: EmailStatus;
+  try {
+    emailStatus = await dependencies.deliver(outcome, report, reportUrl);
+  } catch {
+    emailStatus = "uncertain";
+  }
+  return Response.json({ code: "saved", publicId: outcome.publicId, reportUrl, emailStatus }, {
+    headers: { "Cache-Control": "no-store" },
+  });
 }

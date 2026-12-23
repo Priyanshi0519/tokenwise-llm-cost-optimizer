@@ -27,6 +27,7 @@ const contact = { email: " PERSON@Example.net ", intent: "report", acknowledged:
 const config = {
   SUPABASE_URL: "https://fixture.supabase.co", SUPABASE_SECRET_KEY: "sb_secret_synthetic_only_fixture",
 };
+const saved = { status: "saved", publicId: randomUUID(), created: true, emailStatus: null } as const;
 const redisConfig = {
   NODE_ENV: "production", VERCEL: "1", VERCEL_ENV: "production", AI_INTAKE_ENABLED: "false",
   UPSTASH_REDIS_REST_URL: "https://fixture.upstash.io", UPSTASH_REDIS_REST_TOKEN: "synthetic",
@@ -37,24 +38,55 @@ async function payload() {
   return { idempotencyId: randomUUID(), contact, reviewed: await reviewedReport(report), portfolio: portfolioForSubmission(submission) };
 }
 
-function post(body: unknown, dependencies = { limit: async () => 0, save: vi.fn<SaveLead>().mockResolvedValue("saved") },
+function post(body: unknown, dependencies: Pick<Parameters<typeof handleLead>[1], "limit" | "save"> &
+  Partial<Pick<Parameters<typeof handleLead>[1], "origin" | "deliver">> = {
+    limit: async () => 0, save: vi.fn<SaveLead>().mockResolvedValue(saved),
+  },
   contentType = "application/json", raw = false) {
   return handleLead(new Request("http://localhost/api/leads", {
-    method: "POST", headers: { "Content-Type": contentType },
+    method: "POST", headers: { "Content-Type": contentType, Host: "untrusted.example", "X-Forwarded-Host": "other.example" },
     body: raw ? String(body) : JSON.stringify(body),
-  }), dependencies);
+  }), { origin: "http://localhost:3000", deliver: async () => "disabled", ...dependencies });
 }
 
 describe("lead submission", () => {
-  it("persists server-calculated totals and returns only the saved status", async () => {
-    const save = vi.fn<SaveLead>().mockResolvedValue("saved");
+  it("persists server-calculated totals and returns the actual report ID and share URL without private fields", async () => {
+    const save = vi.fn<SaveLead>().mockResolvedValue(saved);
     const response = await post({ ...await payload(), contact: { ...contact, company: "Private Corp", role: "Engineer", spendBand: "from_100_to_999" } }, { limit: async () => 0, save });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ code: "saved" });
+    expect(await response.json()).toEqual({ code: "saved", publicId: saved.publicId, reportUrl: `http://localhost:3000/report/${saved.publicId}`, emailStatus: "disabled" });
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(save.mock.calls[0][0]).toMatchObject({ report, contact: { email: "person@example.net", alertConsent: false } });
     expect(report.totals).toMatchObject({ currentMonthlyCost: 900, operationalMonthlyCost: 675, monthlySavings: 225 });
     expect(JSON.stringify(save.mock.calls[0][0].report)).not.toMatch(/Private Corp|Engineer|person@example/);
+  });
+
+  it.each(["accepted", "disabled", "unavailable", "rate_limited", "uncertain", "throws"] as const)(
+    "returns the configured link when email %s", async delivery => {
+      const origin = "https://reports.example.net";
+      const deliver = vi.fn(async () => {
+        if (delivery === "throws") throw new Error("private provider detail");
+        return delivery;
+      });
+      const response = await post(await payload(), {
+        origin, limit: async () => 0, save: async () => saved, deliver,
+      });
+      const reportUrl = `${origin}/report/${saved.publicId}`;
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        code: "saved", publicId: saved.publicId, reportUrl, emailStatus: delivery === "throws" ? "uncertain" : delivery,
+      });
+      expect(deliver).toHaveBeenCalledWith(saved, report, reportUrl);
+    },
+  );
+
+  it("rejects missing canonical origin before saving or dispatch", async () => {
+    const save = vi.fn<SaveLead>();
+    const deliver = vi.fn();
+    const response = await post(await payload(), { origin: null, limit: async () => 0, save, deliver });
+    expect(response.status).toBe(503);
+    expect(save).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
   });
 
   it("excludes internal identifiers, private fields, AI descriptions and nested explanations", () => {
@@ -133,9 +165,9 @@ describe("lead submission", () => {
     const rows = new Map<string, LeadWrite>();
     const save: SaveLead = async row => {
       const prior = rows.get(row.idempotencyId);
-      if (prior) return prior.canonicalPayload === row.canonicalPayload ? "saved" : "conflict";
+      if (prior) return prior.canonicalPayload === row.canonicalPayload ? { ...saved, created: false } : { status: "conflict" };
       rows.set(row.idempotencyId, row);
-      return "saved";
+      return saved;
     };
     const p = await payload();
     const dependencies = { limit: async () => 0, save: vi.fn(save) };
@@ -182,7 +214,7 @@ describe("lead capture rendering", () => {
     expect(markup).toContain(`aria-label="${label}"`);
     expect(markup).toContain('for="lead-email"');
     expect(markup).toContain('name="acknowledged"');
-    expect(markup).toContain("Anyone with a future report link");
+    expect(markup).toContain("Anyone with the link");
     expect(markup.includes('name="alertConsent"')).toBe(intent === "price_alert");
   });
 
@@ -210,22 +242,32 @@ describe("server transport and rate limit", () => {
   it("sends only server-authorized RPCs with generated UUIDs and sanitized failures", async () => {
     const calls: Record<string, string>[] = [];
     const fetcher: typeof fetch = async (url, init) => {
-      expect(String(url)).toBe("https://fixture.supabase.co/rest/v1/rpc/save_tokenwise_lead");
+      expect(String(url)).toBe("https://fixture.supabase.co/rest/v1/rpc/save_tokenwise_lead_v2");
       expect(new Headers(init?.headers).get("apikey")).toBe(config.SUPABASE_SECRET_KEY);
       expect(new Headers(init?.headers).has("authorization")).toBe(false);
       expect(init?.redirect).toBe("error");
       calls.push(JSON.parse(String(init?.body)));
-      return calls.length < 3 ? Response.json("saved") : Response.json({ message: "secret" }, { status: 500 });
+      return calls.length < 3 ? Response.json(calls.length === 1 ? saved : { ...saved, created: false }) : Response.json({ message: "secret" }, { status: 500 });
     };
     const save = supabaseLeadWriter(config, fetcher)!;
     const write = { idempotencyId: randomUUID(), canonicalPayload: "normalized", report, contact: contactSchema.parse(contact) };
-    expect(await save(write)).toBe("saved");
-    expect(await save(write)).toBe("saved");
+    expect(await save(write)).toEqual(saved);
+    expect(await save(write)).toEqual({ ...saved, created: false });
     await expect(save(write)).rejects.toThrow(/^Database unavailable$/);
     expect(calls[0].p_fingerprint).toBe(calls[1].p_fingerprint);
     expect(calls[0].p_public_id).toMatch(/^[0-9a-f-]{14}4[0-9a-f-]{3}-[89ab][0-9a-f-]+$/);
     expect(calls[0].p_public_id).not.toBe(calls[1].p_public_id);
   });
+
+  it.each([null, "saved", { status: "saved", created: true, emailStatus: null },
+    { ...saved, publicId: "invalid" }, { ...saved, email: "private@example.net" }])(
+    "fails closed on a malformed save result %j", async outcome => {
+      const save = supabaseLeadWriter(config, async () => Response.json(outcome))!;
+      await expect(save({
+        idempotencyId: randomUUID(), canonicalPayload: "normalized", report, contact: contactSchema.parse(contact),
+      })).rejects.toThrow(/^Database unavailable$/);
+    },
+  );
 
   it("limits each trusted IP, expires the separate namespace and never writes the AI ledger", async () => {
     const redis = await fakeRedis();

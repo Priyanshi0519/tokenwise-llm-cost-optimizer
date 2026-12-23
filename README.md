@@ -2,28 +2,45 @@
 
 ## Enable report saving and lead capture
 
-1. In your existing Supabase Free project, keep the Data API enabled. Open **SQL Editor → New query**, paste the
-   entire [20261223000100_reports_and_leads.sql](supabase/migrations/20261223000100_reports_and_leads.sql)
-   migration, and run it once as the database owner. This is the only Prompt 11 migration. Use a dedicated
-   TokenWise project without existing `public.reports` or `public.leads` tables.
+1. Keep the Data API enabled in the Supabase Free project. For a fresh database, apply
+   [20261223000100_reports_and_leads.sql](supabase/migrations/20261223000100_reports_and_leads.sql) once.
+   If Prompt 11 is already installed, leave that migration and its rows in place. With explicit approval,
+   apply [20261223000200_public_reports_and_email.sql](supabase/migrations/20261223000200_public_reports_and_email.sql)
+   in a new **SQL Editor → New query** as the database owner before deploying this application version.
 2. In the server environment, set `SUPABASE_URL` to the HTTPS project URL and `SUPABASE_SECRET_KEY` to the
    **Secret key** from **Settings → API Keys**. Keep both values server-only. Use the existing
    `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and `AI_IP_HMAC_SECRET`. Set
-   `LEADS_PER_IP_PER_10_MINUTES` only to override the default of 5. Keep `AI_INTAKE_ENABLED=false`.
+   `LEADS_PER_IP_PER_10_MINUTES` only to override the default of 5. Keep `AI_INTAKE_ENABLED=false` and
+   `EMAIL_ENABLED=false` during database verification. Set `APP_BASE_URL=http://localhost:3000` for local
+   use or the actual HTTPS deployment origin in production. Use an origin without a path, query, or fragment.
    [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys)
 3. Start local development with `npm.cmd run dev` in Windows PowerShell, or deploy using direct Vercel
    production ingress. Open `/calculator`, choose **Load example → Review workloads → Calculate savings**.
    Confirm the results are visible and show $225 in projected monthly savings.
 4. For an approved live submission, enter a unique fictional address such as
    `tokenwise-p11-20261223-01@example.invalid`, leave optional fields empty, acknowledge the shareable report
-   and click **Save my report** once. Expect **Report saved successfully**. Use the bounded checks and exact
-   cleanup in [TESTS.md](TESTS.md#opt-in-supabase-verification).
+   and click **Save my report** once. Expect a confirmed share URL and disabled email status. Copy or open the
+   URL to view the stored estimate. See the [database verification steps](TESTS.md#opt-in-supabase-verification).
 
-Missing or unavailable database or Redis configuration only affects lead capture. Saving requires a complete
-estimate and acknowledgement that anyone with a future link may see the financial estimates and recommendations.
-Contact fields are stored separately. The app records interest in future alerts or a Meterline consultation when
-appropriate. Prompt 12 can add public links, email delivery and social previews. See
-[database architecture](ARCHITECTURE.md#report-persistence-and-leads).
+Saving requires a complete estimate and acknowledgement that anyone with the link can view its financial
+estimates and recommendations. Share reports only with intended readers. Reports are unlisted and available
+without an account. Search indexing directives do not control access. The saved report excludes contact fields,
+original workload names, descriptions, and editable drafts. Contact fields and any alert or consultation interest
+are stored separately. See [database architecture](ARCHITECTURE.md#report-persistence-and-leads).
+
+## Transactional report email on Brevo Free
+
+Add and verify the sender address in Brevo. Use a restricted API key with **Transactional email → All** and
+**None** for every other resource. TokenWise only calls the transactional send endpoint. Brevo documents
+300 sends per day on Free. Sending remains subject to account approval, sender verification, and provider limits.
+[Brevo API key permissions](https://help.brevo.com/hc/en-us/articles/40158277171474-About-API-key-permissions)
+[Brevo Free plan](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan)
+
+Set the server-only `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS`, and `EMAIL_FROM_NAME` (use `TokenWise`).
+Delivery stays off until `EMAIL_ENABLED=true` is explicitly configured. Production email requires an HTTPS
+deployment origin in `APP_BASE_URL`. A localhost link is reachable only on the development machine.
+Follow the [one-email verification procedure](TESTS.md#opt-in-brevo-verification) before enabling wider use.
+The email status reports Brevo acceptance for sending. Verify inbox receipt manually during that procedure.
 
 TokenWise is an early-stage LLM Cost Optimizer project. It includes a validated pricing and quality catalogue and deterministic engines for estimating text workload costs and evaluating savings. The planned product will help developers, engineering teams, and founders explore ways to reduce API expenditure.
 

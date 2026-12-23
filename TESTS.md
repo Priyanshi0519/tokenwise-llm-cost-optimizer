@@ -12,37 +12,72 @@ validates fields, disables duplicate submissions, preserves results on failure, 
 ignores stale responses after editing. Database responses were mocked. The transaction and database privileges
 can be checked separately with the opt-in SQL below.
 
+## Prompt 12 offline coverage
+
+Run `npm.cmd test -- tests/leads.test.ts tests/report-delivery.test.ts` in PowerShell. The tests use mocked
+Supabase and Brevo HTTP responses, plus the production rate-limit Lua in an in-memory Redis simulator.
+Coverage includes strict historical report retrieval, malformed and private payload rejection, persisted UUID
+responses, canonical URL validation, separate save and email states, both email formats, timeout and duplicate
+handling, rate limits and UTC expiry, Redis failure, and settlement failures. Normal tests use no network.
+The opt-in SQL script tests database privileges, the original and versioned RPC contracts, collision recovery,
+and single-claim settlement on PostgreSQL. HTTP mocks alone cannot verify database grants or locking.
+
+Prompt 12 verification also ran both migrations and the smoke checks in isolated PostgreSQL (PGlite). Preexisting
+fictional report and lead rows were compared before and after migration, and historical lookup and replay used
+their original UUIDs. Headless Chrome used the production build and mocked upstreams at 360, 390, 768, 1024 and
+1440 CSS pixels. Checks covered horizontal overflow, share button sizes, stale submissions, idempotent replay,
+save confirmation focus, disabled, accepted and unavailable email UI states, and copy success and failure with
+a simulated Clipboard API. The public page checks covered all four failure states, report headings and links
+in the accessibility tree, and keyboard skip-link focus. A screen-reader session, system clipboard access and
+live Supabase or Brevo verification were outside these checks.
+
 ## Opt-in Supabase verification
 
-1. Confirm the project is Free, AI intake is disabled and you have approval for fictional test writes.
-   Apply [20261223000100_reports_and_leads.sql](supabase/migrations/20261223000100_reports_and_leads.sql) first
-   in the Supabase SQL Editor if it has not been applied already.
-2. Paste and run the entire [smoke_leads.sql](supabase/smoke_leads.sql) script in a new SQL Editor query. It
-   verifies migration availability, browser-role ACLs, RLS, service-role execution, both inserts, replay and
-   conflict handling, separation of contact data and rollback on failure. Its final `ROLLBACK` removes all
-   fictional records it inserted. Expect `TokenWise smoke passed and fictional records rolled back`.
-3. For a separate approved end-to-end submission, configure the server variables and follow the example workflow
-   in [README.md](README.md#enable-report-saving-and-lead-capture). Pick a fresh fictional email and use it in
-   the following query. Expect a single row, `report` intent, false alert consent, schema version 1, and one
-   workload. No live verification runs as part of `npm test`.
+1. With approval, use the existing Free Supabase project and keep AI and email disabled. In Table Editor, record
+   the `public_id` of an existing report and the report and lead counts. If the initial migration is already
+   applied, skip it. For a fresh database only, apply
+   [20261223000100_reports_and_leads.sql](supabase/migrations/20261223000100_reports_and_leads.sql).
+2. In **SQL Editor ? New query**, paste and run the complete
+   [20261223000200_public_reports_and_email.sql](supabase/migrations/20261223000200_public_reports_and_email.sql)
+   transaction once as the migration owner. Verify the original rows and counts are present. The previous
+   application can still use the original RPC. Deploy or start the updated application after the migration runs.
+3. Paste and run all of [smoke_public_reports.sql](supabase/smoke_public_reports.sql) in a new query as the
+   migration owner. Expect `TokenWise public report smoke passed and fictional records rolled back`.
+   The script checks RLS, browser-role table and RPC restrictions, service-role execution, the exact first
+   and replay UUIDs, conflicts, forced UUID collision recovery, restricted lookup, and unique delivery claims.
+   All script writes are fictional and roll back automatically.
+4. Open `/report/<existing public_id>` on the configured application origin. Confirm its historical totals and
+   catalogue date appear without contact fields. Try a malformed UUID and a random v4 UUID, and confirm the
+   not-found UI. In browser Network, confirm `Cache-Control` contains `private, no-store`,
+   `Referrer-Policy: no-referrer`, and `X-Robots-Tag: noindex, nofollow`.
+5. If approved for a separate end-to-end save, load the calculator example and use a fresh fictional
+   `example.invalid` address with email still disabled. Confirm the $225 monthly savings, save once, and copy
+   and open the returned URL. In Table Editor, confirm the UUID in the URL matches the new report's
+   `public_id`. Keep the existing records.
 
-```sql
-select r.id as test_report_id, l.intent, l.alert_consent, r.schema_version,
-       jsonb_array_length(r.report_data -> 'workloads') as workloads
-from public.leads l join public.reports r on r.id = l.report_id
-where l.email = 'tokenwise-p11-20261223-01@example.invalid';
-```
+## Opt-in Brevo verification
 
-4. With approval to remove the test row, substitute its exact report UUID and the same fictional email below.
-   The report deletion cascades only to its associated lead. Expect one returned ID.
-
-```sql
-delete from public.reports r using public.leads l
-where r.id = l.report_id
-  and r.id = '<exact test_report_id>'::uuid
-  and l.email = 'tokenwise-p11-20261223-01@example.invalid'
-returning r.id;
-```
+1. Complete the Supabase verification first. Confirm the Brevo account is Free and the sender in
+   `EMAIL_FROM_ADDRESS` is verified. Use a restricted API key with **All** for **Transactional email**
+   and **None** for all other resources. Set `BREVO_API_KEY` and `EMAIL_FROM_NAME=TokenWise` server-side.
+   [Brevo sender setup](https://developers.brevo.com/docs/send-a-transactional-email)
+2. After explicit approval for one live email, use an isolated local development session with
+   `APP_BASE_URL=http://localhost:3000`, or an approved deployment with its actual HTTPS origin. The localhost
+   link only works on that development machine. Set `EMAIL_ENABLED=true` for the test and restart the app.
+3. Open the calculator, load the example, review it, and calculate savings. Keep the browser Network panel
+   open. Enter only an email address you own, acknowledge the shareable report, and submit once. Confirm
+   the app shows the actual report URL and **Email accepted for sending**. Open that link to check the saved
+   report. In Brevo's transactional logs, verify one send attempt and check the inbox or spam folder yourself.
+   The email should contain the same URL, a plain-text alternative, and projected savings. If the status is
+   unavailable, rate limited, or uncertain, keep the saved link and review Brevo's transactional logs before
+   taking any further action.
+4. After an accepted send, to verify replay within the same opt-in test, right-click the original
+   `POST /api/leads` in DevTools and use **Copy ? Copy as fetch**. Run that exact request once in the console
+   on the same calculator origin. Keep the submission UUID, reviewed digest, and contact unchanged. Confirm
+   the Network response has the same UUID and accepted status, and the Brevo transactional logs still show
+   one attempt. Avoid sharing the copied request because it contains the submitted address.
+5. Return `EMAIL_ENABLED=false` and restart the app after verification. A provider acceptance does not verify
+   inbox delivery. A disabled, rejected, or ambiguous attempt has no automatic resend path.
 
 ## Prompt 10 dashboard coverage
 
