@@ -18,6 +18,7 @@ function output(counts: unknown, content = JSON.stringify({ overflow: false, wor
 }
 const groq = vi.fn<typeof fetch>();
 const log = vi.fn();
+const events = () => log.mock.calls.map(([entry]) => JSON.parse(entry));
 const controller = () => new AbortController();
 let abort: AbortController;
 let fail: string | undefined;
@@ -57,6 +58,7 @@ beforeEach(async () => {
   log.mockClear();
   vi.spyOn(console, "info").mockImplementation(log);
   vi.spyOn(console, "error").mockImplementation(log);
+  vi.spyOn(console, "warn").mockImplementation(log);
   vi.stubGlobal("fetch", network);
   for (const [key, value] of Object.entries(securityEnv)) vi.stubEnv(key, value);
   for (const name of ["AI_GLOBAL_INPUT_TOKENS_PER_MINUTE", "AI_GLOBAL_OUTPUT_TOKENS_PER_MINUTE",
@@ -102,13 +104,16 @@ it.each(["ingress", "admission"])("fails closed on unavailable or malformed %s r
   if (step === "admission") expect(Object.values(redis.rows())).toEqual([expect.stringMatching(/:reserved:\d+:2048:\d+:22672$/)]);
 });
 
-it.each([["AI_GLOBAL_TOKENS_PER_MINUTE", "3000", "description_too_large"],
-  ["AI_GLOBAL_TOKENS_PER_DAY", "3000", "description_too_large"],
-  ["AI_GLOBAL_OUTPUT_TOKENS_PER_MINUTE", "2047", "description_too_large"],
-  ["AI_DAILY_BUDGET_USD", "0.01", "budget_exhausted"]])(
-  "rejects insufficient %s before dispatch", async (name, value, code) => {
+it.each([["AI_GLOBAL_TOKENS_PER_MINUTE", "3000", "description_too_large", "combined_minute"],
+  ["AI_GLOBAL_TOKENS_PER_DAY", "3000", "description_too_large", "combined_daily"],
+  ["AI_GLOBAL_OUTPUT_TOKENS_PER_MINUTE", "2047", "description_too_large", "output_minute"],
+  ["AI_DAILY_BUDGET_USD", "0.01", "budget_exhausted", undefined]] as const)(
+  "rejects insufficient %s before dispatch", async (name, value, code, dimension) => {
     vi.stubEnv(name, value);
     await check(await request(), 429, code);
+    if (dimension) expect(events()).toContainEqual(expect.objectContaining({
+      event: "token_quota_detail", kind: code, dimension, usedTokens: 0, limitTokens: Number(value), retryAfter: 0,
+    }));
     expect(groq).not.toHaveBeenCalled();
   });
 
@@ -174,6 +179,9 @@ it.each([401, 403, 429, 500, 0])("retains full charge without retry on provider 
   } else await check(response, 503, "provider_unavailable");
   expect(Object.values(redis.rows())[0]).toMatch(retained);
   expect(groq).toHaveBeenCalledOnce();
+  if (status === 0) expect(events()).toContainEqual(expect.objectContaining({
+    stage: "transport", category: "network", dispatched: null, usageAvailable: false,
+  }));
 });
 
 it("retains the full reservation after the actual adapter timeout", async () => {
@@ -184,6 +192,9 @@ it("retains the full reservation after the actual adapter timeout", async () => 
   const pending = request();
   await vi.advanceTimersByTimeAsync(15001);
   await check(await pending, 504, "timeout");
+  expect(events()).toContainEqual(expect.objectContaining({
+    stage: "transport", category: "timeout", dispatched: null, usageAvailable: false,
+  }));
   expect(groq).toHaveBeenCalledOnce();
   expect(Object.values(redis.rows())[0]).toMatch(retained);
 });
@@ -202,9 +213,73 @@ it("keeps the hold after failed settlement and blocks more spending against it",
   vi.stubEnv("AI_DAILY_BUDGET_USD", "0.03");
   fail = settlementScript;
   await check(await request(), 503, "security_unavailable");
+  expect(events()).toContainEqual(expect.objectContaining({
+    event: "ai_intake_diagnostic", id: Object.keys(redis.rows())[0], stage: "settlement",
+    category: "redis_settlement_failure", providerStatus: 200, dispatched: true, usageAvailable: true,
+  }));
   expect(Object.values(redis.rows())[0]).toMatch(/:reserved:\d+:2048:\d+:22672$/);
   await check(await request(), 429, "budget_exhausted");
   expect(groq).toHaveBeenCalledOnce();
+});
+
+it.each([
+  [400, 502, "provider_request_rejected", "invalid_request", "invalid_request_error"],
+  [401, 503, "provider_unavailable", "authentication", "invalid_api_key"],
+  [403, 503, "provider_unavailable", "authentication", "permission_denied"],
+  [429, 429, "provider_quota", "rate_limited", "rate_limit_exceeded"],
+  [500, 503, "provider_unavailable", "provider_server_failure", "server_error"],
+  [503, 503, "provider_unavailable", "provider_server_failure", "service_unavailable"],
+] as const)("logs upstream %i distinctly and keeps the charge with one call", async (upstream, status, code, category, type) => {
+  groq.mockResolvedValueOnce(Response.json({
+    error: { type, code: "mock-groq", message: description, param: "mock-redis" },
+    x_groq: { id: "req_01jbd6g2qdfw2adyrt2az8hz4w" },
+    usage,
+  }, { status: upstream, headers: { "x-request-id": "mock-groq" } }));
+  await check(await request(), status, code);
+  const id = Object.keys(redis.rows())[0];
+  const diagnostic = events().find(event => event.event === "ai_intake_diagnostic");
+  expect(diagnostic).toMatchObject({ id, stage: "provider_http", category, providerStatus: upstream,
+    providerErrorType: type, providerRequestId: "req_01jbd6g2qdfw2adyrt2az8hz4w", dispatched: true, usageAvailable: false });
+  expect(diagnostic).not.toHaveProperty("providerErrorCode");
+  expect(diagnostic).not.toHaveProperty("rejectedParameter");
+  expect(redis.rows()[id]).toMatch(retained);
+  expect(groq).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["unsupported_parameter", "reasoning_effort is not supported: private", undefined, { rejectedParameter: "reasoning_effort" }],
+  ["invalid_schema", "Invalid schema: missing additionalProperties. private", "invalid_json_schema", { schemaConstraint: "additionalProperties" }],
+  ["provider_output_validation", "private failed generation", "json_validate_failed", {}],
+] as const)("reports a bounded %s diagnostic for upstream 400", async (category, message, code, detail) => {
+  groq.mockResolvedValueOnce(Response.json({ error: { type: "invalid_request_error", code, message } },
+    { status: 400, headers: { "x-request-id": "req_abc123def456" } }));
+  await check(await request(), 502, "provider_request_rejected");
+  expect(events()).toContainEqual(expect.objectContaining({
+    stage: "provider_http", category, ...(code ? { providerErrorCode: code } : {}), providerRequestId: "req_abc123def456", ...detail,
+  }));
+  expect(groq).toHaveBeenCalledOnce();
+});
+
+it("keeps upstream 400 classification when the error body is invalid or oversized", async () => {
+  groq.mockResolvedValueOnce(new Response("private {", { status: 400, headers: { "content-length": "9000" } }));
+  await check(await request(), 502, "provider_request_rejected");
+  expect(events()).toContainEqual(expect.objectContaining({ stage: "provider_http", category: "invalid_request", providerStatus: 400 }));
+  expect(groq).toHaveBeenCalledOnce();
+});
+
+it("distinguishes malformed completion JSON from missing or invalid usage", async () => {
+  groq.mockResolvedValueOnce(new Response("private {"));
+  await check(await request(), 422, "invalid_extraction");
+  expect(events()).toContainEqual(expect.objectContaining({ stage: "response_parse", category: "invalid_json", dispatched: true, usageAvailable: false }));
+  redis.advance(86400000);
+  groq.mockResolvedValueOnce(output(undefined));
+  expect((await request()).status).toBe(200);
+  expect(events()).toContainEqual(expect.objectContaining({ stage: "usage_parse", category: "missing_usage", dispatched: true, usageAvailable: false }));
+  redis.advance(86400000);
+  groq.mockResolvedValueOnce(output({ ...usage, total_tokens: -1 }));
+  expect((await request()).status).toBe(200);
+  expect(events()).toContainEqual(expect.objectContaining({ stage: "usage_parse", category: "invalid_usage", dispatched: true, usageAvailable: true }));
+  expect(groq).toHaveBeenCalledTimes(3);
 });
 
 it("admits only one concurrent full monetary hold under a $0.03 application ceiling", async () => {
@@ -253,6 +328,10 @@ it("charges the full operational context for invalid usage and blocks more calls
   expect((await request()).status).toBe(200);
   expect(Object.values(redis.rows())[0]).toMatch(retained);
   await check(await request(), 429, "token_quota");
+  expect(events()).toContainEqual(expect.objectContaining({
+    event: "token_quota_detail", kind: "token_quota", dimension: "combined_minute",
+    usedTokens: 131072, limitTokens: 8000, retryAfter: 60,
+  }));
   expect(groq).toHaveBeenCalledOnce();
 });
 

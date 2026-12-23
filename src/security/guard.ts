@@ -14,8 +14,10 @@ export type Denial = { kind: Limit | "security_unavailable"; retryAfter?: number
 export interface IntakeSecurity {
   ingress(request: Request): Promise<Denial | null>;
   reserve(request: Request, prepared: PreparedGroqRequest):
-    Promise<Denial | { kind: "reserved"; reconcile(usage: unknown): Promise<void>; cancel(): Promise<void> }>;
+    Promise<Denial | { kind: "reserved"; id: string; reconcile(usage: unknown): Promise<Settlement["state"]>; cancel(): Promise<void> }>;
 }
+
+export class SettlementUnavailable extends Error {}
 
 type Event = Limit | "security_unavailable" | "admitted" | "timeout" | Settlement["state"];
 export function securityEvent(event: Event, id?: string, micros?: number) {
@@ -23,8 +25,13 @@ export function securityEvent(event: Event, id?: string, micros?: number) {
 }
 
 const denied = z.tuple([
-  z.enum(["rate_limited", "request_quota", "token_quota", "description_too_large", "budget_exhausted"]),
+  z.enum(["rate_limited", "request_quota", "budget_exhausted"]),
   z.int().min(0).max(86400),
+]);
+const tokenDenied = z.tuple([
+  z.enum(["token_quota", "description_too_large"]), z.int().min(0).max(86400),
+  z.enum(["combined_minute", "combined_daily", "input_minute", "output_minute"]),
+  z.int().nonnegative(), z.int().nonnegative(), z.int().positive(),
 ]);
 const ingress = z.union([z.tuple([z.literal("allowed"), z.int().nonnegative()]),
   z.tuple([z.literal("rate_limited"), z.int().min(1).max(60)])]);
@@ -62,6 +69,15 @@ export function createGuard(config: SecurityConfig, run: RedisEval): IntakeSecur
       ]);
       const rejection = denied.safeParse(result).data;
       if (rejection) return { kind: rejection[0], retryAfter: rejection[1] };
+      const tokenRejection = tokenDenied.safeParse(result).data;
+      if (tokenRejection) {
+        const [kind, retryAfter, dimension, usedTokens, estimatedTokens, limitTokens] = tokenRejection;
+        console.info(JSON.stringify({
+          event: "token_quota_detail", kind, dimension, usedTokens, estimatedTokens, limitTokens, retryAfter,
+          timestamp: new Date().toISOString(),
+        }));
+        return { kind, retryAfter };
+      }
       const admitted = z.tuple([z.literal("reserved"), z.literal(id), z.literal(estimatedOperationalInputTokens),
         z.literal(estimatedOperationalGeneratedTokens), z.literal(estimatedOperationalTotalTokens), z.literal(monetaryReservationMicros)]);
       if (performance.now() - started >= redisTimeoutMs || !admitted.safeParse(result).success) {
@@ -77,12 +93,16 @@ export function createGuard(config: SecurityConfig, run: RedisEval): IntakeSecur
           console.error(JSON.stringify({ event: "reservation_invariant_violation", id, discrepancy,
             timestamp: new Date().toISOString() }));
         }
-        const result = await run(settlementScript, keys, [
-          id, state, operationalInputTokens, operationalGeneratedTokens, operationalTotalTokens, monetaryMicros, discrepancy ?? "",
-        ]);
         const expected = state === "violation" ? "blocked" : state;
-        if (!z.tuple([z.literal(expected), z.literal(id)]).safeParse(result).success) {
-          throw new Error("Settlement unavailable");
+        try {
+          const result = await run(settlementScript, keys, [
+            id, state, operationalInputTokens, operationalGeneratedTokens, operationalTotalTokens, monetaryMicros, discrepancy ?? "",
+          ]);
+          if (!z.tuple([z.literal(expected), z.literal(id)]).safeParse(result).success) {
+            throw new Error("Unexpected settlement reply");
+          }
+        } catch {
+          throw new SettlementUnavailable("Settlement unavailable");
         }
         if (state === "violation") throw new Error("Accounting halted");
         securityEvent(state, id, monetaryMicros);
@@ -90,7 +110,12 @@ export function createGuard(config: SecurityConfig, run: RedisEval): IntakeSecur
 
       return {
         kind: "reserved",
-        reconcile: usage => settle(accountUsage(usage)),
+        id,
+        async reconcile(usage) {
+          const charge = accountUsage(usage);
+          await settle(charge);
+          return charge.state;
+        },
         cancel: () => settle({ state: "cancelled_before_dispatch", operationalInputTokens: 0, operationalGeneratedTokens: 0,
           operationalTotalTokens: 0, monetaryMicros: 0 }),
       };

@@ -4,7 +4,7 @@ import { normaliseExtraction } from "./normalisation";
 import { GROQ_MODEL, prepareGroqRequest, type GroqConfig, type PreparedGroqRequest, type ProviderResult } from "./providers/groq";
 import { extractionSchema, requestSchema } from "./schema";
 import type { IntakeSecurity } from "./security";
-import { securityEvent, type Denial } from "../security/guard";
+import { securityEvent, SettlementUnavailable, type Denial } from "../security/guard";
 
 export function readGroqConfig(env: Record<string, string | undefined>) {
   if (env.AI_INTAKE_ENABLED !== "true") return { kind: "disabled" } as const;
@@ -21,7 +21,7 @@ interface Dependencies {
 
 const statuses = {
   invalid_input: 400, feature_disabled: 503, security_unavailable: 503, no_workloads_found: 422,
-  invalid_extraction: 422, provider_unavailable: 503, rate_limited: 429, timeout: 504, internal_error: 500,
+  invalid_extraction: 422, provider_unavailable: 503, provider_request_rejected: 502, rate_limited: 429, timeout: 504, internal_error: 500,
   too_many_workloads: 422, truncated_extraction: 422,
   request_quota: 429, token_quota: 429, description_too_large: 429, budget_exhausted: 429, provider_quota: 429,
 } satisfies Record<IntakeErrorCode, number>;
@@ -73,20 +73,46 @@ export function createIntakeHandler(deps: Dependencies) {
       if (!reservation) return unavailable();
       if (reservation.kind !== "reserved") return reject(reservation);
 
+      const reservationId = reservation.id;
+      let provider: ProviderResult | undefined;
+      function diagnose(stage: string, category: string, beforeDispatch = false) {
+        const details = provider && "failure" in provider ? provider.failure : undefined;
+        console.warn(JSON.stringify({
+          event: "ai_intake_diagnostic", id: reservationId, timestamp: new Date().toISOString(),
+          stage, category, providerStatus: provider?.response?.providerStatus,
+          providerRequestId: provider?.response?.providerRequestId,
+          providerErrorCode: details?.providerErrorCode, providerErrorType: details?.providerErrorType,
+          rejectedParameter: details?.rejectedParameter, schemaConstraint: details?.schemaConstraint,
+          transportCode: details?.transportCode,
+          dispatched: beforeDispatch ? false : provider?.response ? true : null,
+          usageAvailable: provider?.usage != null,
+        }));
+      }
       if (request.signal.aborted) {
-        try { await reservation.cancel(); } catch { return unavailable(); }
+        diagnose("pre_dispatch", "request_cancelled", true);
+        try { await reservation.cancel(); } catch {
+          diagnose("settlement", "redis_settlement_failure", true);
+          return unavailable();
+        }
         return failure("provider_unavailable");
       }
 
-      let provider: ProviderResult | undefined;
       try {
         provider = await deps.extract(configuration.config, providerRequest, request.signal);
       } catch {
         // Dispatch may have happened even if the adapter throws.
+        diagnose("transport", "adapter_failure");
+      }
+      if (provider && provider.kind !== "success") {
+        diagnose(provider.failure?.stage ?? "provider_response", provider.failure?.category ?? provider.kind);
       }
       try {
-        await reservation.reconcile(provider?.usage ?? null);
-      } catch {
+        const state = await reservation.reconcile(provider?.usage ?? null);
+        if (state === "retained" && (provider?.kind === "success" || provider?.usage != null)) {
+          diagnose("usage_parse", provider.usage == null ? "missing_usage" : "invalid_usage");
+        }
+      } catch (error) {
+        if (error instanceof SettlementUnavailable) diagnose("settlement", "redis_settlement_failure");
         return unavailable();
       }
       if (!provider) return failure("internal_error");
@@ -96,7 +122,8 @@ export function createIntakeHandler(deps: Dependencies) {
         case "timeout": securityEvent("timeout"); return failure("timeout");
         case "too_many_workloads": return failure("too_many_workloads");
         case "truncated": return failure("truncated_extraction");
-        case "authentication": case "network": case "provider_error": return failure("provider_unavailable");
+        case "provider_error": return failure(provider.response?.providerStatus === 400 ? "provider_request_rejected" : "provider_unavailable");
+        case "authentication": case "network": return failure("provider_unavailable");
         case "success": break;
         default: return failure("invalid_extraction");
       }

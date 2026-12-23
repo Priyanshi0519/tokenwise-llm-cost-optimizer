@@ -10,10 +10,12 @@ let redis: Awaited<ReturnType<typeof fakeRedis>>;
 beforeEach(async () => { redis = await fakeRedis(); });
 afterEach(() => redis.close());
 
-const policy = { cost: 20000, budget: 30000, daily: 100, rpm: 10, tpm: 8000, tpd: 180000, input: 0, output: 0 };
+const policy = { cost: 20000, budget: 30000, daily: 100, rpm: 10, tpm: 8000, tpd: 180000,
+  input: 0, output: 0, estimatedInput: 90, estimatedGenerated: 10 };
 function admit(id: string, ip: string, receipt: number, options: Partial<typeof policy> = {}) {
-  const { cost, budget, daily, rpm, tpm, tpd, input, output } = { ...policy, ...options };
-  return redis.run(admissionScript, [...keys, ip], [id, 90, 10, 100, cost, budget, daily, rpm, tpm, tpd, input, output, receipt, 5]);
+  const { cost, budget, daily, rpm, tpm, tpd, input, output, estimatedInput, estimatedGenerated } = { ...policy, ...options };
+  return redis.run(admissionScript, [...keys, ip], [id, estimatedInput, estimatedGenerated, estimatedInput + estimatedGenerated,
+    cost, budget, daily, rpm, tpm, tpd, input, output, receipt, 5]);
 }
 async function reserve(id: string, options: Partial<typeof policy> = {}) {
   const ip = "ip:" + id;
@@ -76,22 +78,24 @@ describe("production Lua with simulated Redis commands", () => {
   });
 
   it.each([
-    ["daily", 1, "request_quota", day], ["rpm", 1, "request_quota", 60000],
-    ["tpd", 199, "token_quota", day], ["tpm", 199, "token_quota", 60000],
-    ["input", 179, "token_quota", 60000], ["output", 19, "token_quota", 60000],
-  ] as const)("shares concurrent %s reservations across instances until the exact boundary", async (key, limit, code, window) => {
+    ["daily", 1, "request_quota", day, []], ["rpm", 1, "request_quota", 60000, []],
+    ["tpd", 199, "token_quota", day, ["combined_daily", 100, 100, 199]],
+    ["tpm", 199, "token_quota", 60000, ["combined_minute", 100, 100, 199]],
+    ["input", 179, "token_quota", 60000, ["input_minute", 90, 90, 179]],
+    ["output", 19, "token_quota", 60000, ["output_minute", 10, 10, 19]],
+  ] as const)("shares concurrent %s reservations across instances until the exact boundary", async (key, limit, code, window, detail) => {
     const options = { [key]: limit, budget: 5000000 };
     const results = await Promise.all([reserve("one", options), reserve("two", options)]);
-    expect(results).toEqual([["reserved", "one", 90, 10, 100, 20000], [code, window / 1000]]);
+    expect(results).toEqual([["reserved", "one", 90, 10, 100, 20000], [code, window / 1000, ...detail]]);
     redis.advance(window - 1);
-    expect(await reserve("two", options)).toEqual([code, 1]);
+    expect(await reserve("two", options)).toEqual([code, 1, ...detail]);
     redis.advance(1);
     expect(await reserve("two", options)).toEqual(["reserved", "two", 90, 10, 100, 20000]);
   });
 
   it("releases verified unused tokens and cost together", async () => {
     await reserve("a", { tpm: 150 });
-    expect(await reserve("b", { tpm: 150 })).toEqual(["token_quota", 60]);
+    expect(await reserve("b", { tpm: 150 })).toEqual(["token_quota", 60, "combined_minute", 100, 100, 150]);
     await settle("a");
     expect(await reserve("b", { tpm: 150 })).toEqual(["reserved", "b", 90, 10, 100, 20000]);
   });
@@ -140,7 +144,7 @@ describe("production Lua with simulated Redis commands", () => {
   it("uses reconciled split usage to free minute capacity", async () => {
     const options = { budget: 5000000, input: 138, output: 12 };
     await reserve("a", options);
-    expect(await reserve("b", options)).toEqual(["token_quota", 60]);
+    expect(await reserve("b", options)).toEqual(["token_quota", 60, "input_minute", 90, 90, 138]);
     await settle("a");
     expect(await reserve("b", options)).toEqual(["reserved", "b", 90, 10, 100, 20000]);
   });
@@ -148,10 +152,10 @@ describe("production Lua with simulated Redis commands", () => {
   it.each([[23450, 6144], [22672, 2048]])("preserves a full-context legacy hold of %i with a %i generation ceiling", async (cost, generated) => {
     const row = `${start}:${start}:reserved:131072:${cost}`;
     await seed("old", row);
-    expect(await reserve("next", { budget: 5000000 })).toEqual(["token_quota", 60]);
+    expect(await reserve("next", { budget: 5000000 })).toEqual(["token_quota", 60, "combined_minute", 131072, 100, 8000]);
     expect(redis.rows().old).toBe(row);
     redis.advance(60000);
-    expect(await reserve("next", { tpd: 131171 })).toEqual(["token_quota", 86340]);
+    expect(await reserve("next", { tpd: 131171 })).toEqual(["token_quota", 86340, "combined_daily", 131072, 100, 131171]);
     expect(await reserve("next")).toEqual(["budget_exhausted", 86340]);
     await expect(redis.run(settlementScript, keys, ["old", "reconciled", 1000, generated + 1, 1001 + generated, 10000]))
       .rejects.toThrow();
@@ -160,6 +164,33 @@ describe("production Lua with simulated Redis commands", () => {
     await settle("old", 10, 1);
     expect(redis.rows().old).toMatch(new RegExp(`:reconciled:${1000 + generated}:10000$`));
     expect(await reserve("next")).toEqual(["reserved", "next", 90, 10, 100, 20000]);
+  });
+
+  it.each([false, true])("replays a 3500-token follow-up with an additional retained row present: %s", async extraRow => {
+    const firstStart = Date.parse("2026-12-23T07:29:54.631Z");
+    const firstSettlement = Date.parse("2026-12-23T07:29:54.824Z");
+    const earlierSettlement = Date.parse("2026-12-23T07:28:51.933Z");
+    const attempt = Date.parse("2026-12-23T07:44:59.716Z");
+    const options = { cost: 22672, budget: 5000000, daily: 80, rpm: 8, estimatedInput: 1452, estimatedGenerated: 2048 };
+    redis.advance(firstSettlement - start);
+    await seed("first", `v2:${firstStart}:${firstSettlement}:retained:131072:2048:131072:22672`);
+    expect(await reserve("early", options)).toEqual(["token_quota", 60, "combined_minute", 131072, 3500, 8000]);
+    if (extraRow) {
+      await seed("earlier", `v2:${earlierSettlement - 166}:${earlierSettlement}:retained:131072:2048:131072:22672`);
+    }
+    const before = { ...redis.rows() };
+    redis.advance(attempt - firstSettlement);
+    if (extraRow) {
+      const wait = earlierSettlement + day - attempt;
+      expect(await reserve("follow-up", options)).toEqual(["token_quota", Math.ceil(wait / 1000), "combined_daily", 262144, 3500, 180000]);
+      expect(redis.rows()).toEqual(before);
+      redis.advance(wait - 1);
+      expect(await reserve("follow-up", options)).toEqual(["token_quota", 1, "combined_daily", 262144, 3500, 180000]);
+      redis.advance(1);
+    }
+    expect(await reserve("follow-up", options)).toEqual(["reserved", "follow-up", 1452, 2048, 3500, 22672]);
+    expect(redis.rows()).toMatchObject(before);
+    expect(redis.rows()["follow-up"]).toMatch(/:reserved:1452:2048:3500:22672$/);
   });
 
   it("continues honoring a legacy halt without changing existing ledger state", async () => {

@@ -126,13 +126,26 @@ for _, expiredId in ipairs(expired) do redis.call('HDEL', log, expiredId) end
 
 if dayRequests >= daily then return {'request_quota', math.ceil(dayWait / 1000)} end
 if minuteRequests >= rpm then return {'request_quota', math.ceil(minuteWait / 1000)} end
-if total > tpm or total > tpd or (itpm > 0 and input > itpm) or (otpm > 0 and output > otpm) then
-  return {'description_too_large', 0}
+if total > tpm then return {'description_too_large', 0, 'combined_minute', minuteTokens, total, tpm} end
+if total > tpd then return {'description_too_large', 0, 'combined_daily', dayTokens, total, tpd} end
+if itpm > 0 and input > itpm then
+  return {'description_too_large', 0, 'input_minute', minuteInput, input, itpm}
 end
-if dayTokens + total > tpd then return {'token_quota', math.ceil(dayWait / 1000)} end
-if minuteTokens + total > tpm or (itpm > 0 and minuteInput + input > itpm) or
-    (otpm > 0 and minuteOutput + output > otpm) then
-  return {'token_quota', math.ceil(minuteWait / 1000)}
+if otpm > 0 and output > otpm then
+  return {'description_too_large', 0, 'output_minute', minuteOutput, output, otpm}
+end
+if dayTokens + total > tpd then
+  return {'token_quota', math.ceil(dayWait / 1000), 'combined_daily', dayTokens, total, tpd}
+end
+local minuteRetry = math.ceil(minuteWait / 1000)
+if minuteTokens + total > tpm then
+  return {'token_quota', minuteRetry, 'combined_minute', minuteTokens, total, tpm}
+end
+if itpm > 0 and minuteInput + input > itpm then
+  return {'token_quota', minuteRetry, 'input_minute', minuteInput, input, itpm}
+end
+if otpm > 0 and minuteOutput + output > otpm then
+  return {'token_quota', minuteRetry, 'output_minute', minuteOutput, output, otpm}
 end
 if spent + cost > budget then
   return {'budget_exhausted', cost > budget and 0 or math.ceil((midnight + day - now) / 1000)}

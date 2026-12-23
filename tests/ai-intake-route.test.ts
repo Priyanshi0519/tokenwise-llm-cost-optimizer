@@ -16,8 +16,8 @@ const validRequest = () => request(JSON.stringify({ description }));
 function fixture(environment: Record<string, string | undefined> = env, securityEnabled = true) {
   const extract = vi.fn<(config: GroqConfig, request: PreparedGroqRequest, signal: AbortSignal) => Promise<ProviderResult>>()
     .mockResolvedValue({ kind: "success", extraction: { workloads: [workload()] }, usage });
-  const reconcile = vi.fn(async () => {});
-  const reserve = vi.fn<IntakeSecurity["reserve"]>().mockResolvedValue({ kind: "reserved", reconcile, cancel: vi.fn() });
+  const reconcile = vi.fn(async () => "reconciled" as const);
+  const reserve = vi.fn<IntakeSecurity["reserve"]>().mockResolvedValue({ kind: "reserved", id: "test-id", reconcile, cancel: vi.fn() });
   const handle = createIntakeHandler({ configuration: () => readGroqConfig(environment),
     security: securityEnabled ? () => ({ reserve, ingress: async () => null }) : () => liveIntakeSecurity(environment), extract });
   return { handle, extract, reserve, reconcile };
@@ -107,7 +107,7 @@ describe("POST /api/ai-intake", () => {
       expect(Object.isFrozen(providerRequest)).toBe(true);
       expect(Reflect.set(providerRequest, "body", "{}")).toBe(false);
       expect(providerRequest.descriptionBytes).toBe(Buffer.byteLength(input.trim(), "utf8"));
-      return { kind: "reserved", reconcile, cancel: vi.fn() };
+      return { kind: "reserved", id: "test-id", reconcile, cancel: vi.fn() };
     });
     extract.mockResolvedValueOnce({ kind: "success", extraction: { workloads: [] }, usage });
     expect(await (await handle(request(JSON.stringify({ description: input })))).json())

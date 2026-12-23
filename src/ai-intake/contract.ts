@@ -12,6 +12,7 @@ export const intakeMessages = {
   too_many_workloads: "Describe up to three workloads at a time, or use manual entry for up to 20.",
   truncated_extraction: "The description produced more detail than extraction can return. Split it into smaller descriptions or use manual entry.",
   provider_unavailable: "AI extraction is temporarily unavailable. You can still enter your workloads manually.",
+  provider_request_rejected: "The AI provider rejected the extraction request. You can still enter your workloads manually.",
   rate_limited: "Too many attempts from your network. Wait a minute or continue with manual entry.",
   request_quota: "The shared AI request limit has been reached. Try later or continue with manual entry.",
   token_quota: "The shared estimated token limit has been reached. Try later or continue with manual entry.",
