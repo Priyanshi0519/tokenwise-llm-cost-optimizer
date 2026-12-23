@@ -28,6 +28,22 @@ without an account. Search indexing directives do not control access. The saved 
 original workload names, descriptions, and editable drafts. Contact fields and any alert or consultation interest
 are stored separately. See [database architecture](ARCHITECTURE.md#report-persistence-and-leads).
 
+## Social previews
+
+The landing page uses a generic TokenWise preview at `/opengraph-image`. A saved report at
+`/report/<publicId>` has its own 1200 × 630 PNG at `/report/<publicId>/opengraph-image`. The report
+preview uses the saved operational estimate and its historical pricing assumptions. The page provides
+Open Graph and Twitter/X metadata for that same saved report.
+
+Use the validated `APP_BASE_URL` origin for canonical and image URLs. For production, set the final
+HTTPS origin before building so the prerendered landing page uses it. Locally, open
+`http://localhost:3000/opengraph-image` or add `/opengraph-image` to an existing saved report link.
+You can also render five offline fixtures for browser inspection. [Local and production verification](TESTS.md#social-preview-verification)
+
+Anyone with a report link can retrieve its estimates and image. TokenWise marks both as
+`private, no-store` and `noindex, nofollow`. Social platforms can still retain copies after fetching
+a link. Share links only with readers who should see the estimate.
+
 ## Transactional report email on Brevo Free
 
 Add and verify the sender address in Brevo. Use a restricted API key with **Transactional email → All** and

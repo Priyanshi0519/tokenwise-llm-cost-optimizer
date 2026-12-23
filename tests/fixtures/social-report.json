@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "report": {
+    "schemaVersion": 1,
+    "catalogueAsOf": "2024-01-10",
+    "catalogueVerifiedAt": "2024-02-01",
+    "currency": "USD",
+    "totals": {
+      "currentMonthlyCost": 900,
+      "currentAnnualCost": 10800,
+      "operationalMonthlyCost": 675,
+      "operationalAnnualCost": 8100,
+      "monthlySavings": 225,
+      "annualSavings": 2700,
+      "savingsPercentage": 25,
+      "attribution": { "modelSwitch": 0, "routing": 0, "caching": 0, "batching": 225 },
+      "conditionalCommitmentSavings": 90,
+      "conditionalFinalMonthlyCost": 585
+    },
+    "workloads": [
+      {
+        "label": "Workload 1",
+        "modelKey": "openai:gpt-6.2-sol",
+        "taskType": "code_generation",
+        "qualityRequirement": "must_stay_frontier",
+        "totals": {
+          "currentMonthlyCost": 900,
+          "currentAnnualCost": 10800,
+          "operationalMonthlyCost": 675,
+          "operationalAnnualCost": 8100,
+          "monthlySavings": 225,
+          "annualSavings": 2700,
+          "savingsPercentage": 25,
+          "attribution": { "modelSwitch": 0, "routing": 0, "caching": 0, "batching": 225 }
+        },
+        "selectedPlan": {
+          "monthlyCost": 675,
+          "strategies": ["batching"],
+          "segments": [
+            { "modelKey": "openai:gpt-6.2-sol", "role": "single", "mode": "standard", "cacheBasis": "none" },
+            { "modelKey": "openai:gpt-6.2-sol", "role": "single", "mode": "batch", "cacheBasis": "none" }
+          ]
+        },
+        "conditionalRouting": null,
+        "commitment": { "status": "conditional", "discount": 0.2, "monthlySavings": 90, "finalMonthlyCost": 585 },
+        "alternatives": [],
+        "pricingSources": []
+      }
+    ]
+  }
+}

@@ -162,14 +162,49 @@ listing. `readPublicReport` validates the input and response envelope, bounds th
 schema version, and parses every field using the strict public report allowlist. The page renders saved totals,
 model keys, plans and official pricing references using the original snapshot. The stored v1 schema contains
 no input-level usage assumptions, model display names, or quality evidence to render. Shared charts use text labels
-and amounts alongside decorative bars. `readPublicReport` and `formatReportSummary` are the server integration
-points for a future social preview.
+and amounts alongside decorative bars.
 
 Report responses use `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer`, and noindex/nofollow
 metadata and headers. Reports are unlisted bearer links. Anyone with the URL can read the estimate.
 Next.js uses the report-specific not-found page for invalid and missing IDs. If the partial-prerendered shell
 already started streaming, the not-found UI can arrive with HTTP 200. Other lookup failures render an explicit
 unavailable page with a calculator link. Report GETs have no email side effects.
+
+### Social preview rendering
+
+`generateMetadata` on `/report/[publicId]` shares a React request-scoped lookup with the report
+Server Component. The app uses the validated `APP_BASE_URL` and normalised persisted UUID for
+the canonical link, Open Graph URL and absolute image URL. Invalid or missing origin configuration
+omits outbound URLs. The metadata includes a `summary_large_image` Twitter/X card, image dimensions
+and alternate text. Robots and referrer metadata continue to come from the report layout.
+
+The App Router GET handler at `/report/[publicId]/opengraph-image` uses the same bounded,
+uncached `readPublicReport` lookup once per image request. It renders a 1200 × 630 PNG with
+`ImageResponse` from `next/og`. The projection passes only formatted operational amounts, the stored
+percentage if available, and two cost-bar widths to the renderer. Conditional commitment figures and
+workload details stay outside the preview. It uses the existing formatting, omits zero fractional digits
+for whole dollars, keeps the sub-cent indicator, and uses marked scientific notation for values beyond
+the layout budget. Values use the same JavaScript number precision as the saved-report dashboard.
+Bar widths are proportional to the larger non-negative stored monthly cost, with
+empty tracks for a zero baseline and zero optimised cost. The generic landing PNG at `/opengraph-image`
+uses the same renderer and shows product copy without financial examples.
+
+Explicit handlers give control over PNG URLs, status codes and cache headers without automatic
+file-based metadata inheritance or its origin fallback. With Next.js 16.5.3 Cache Components,
+the saved report page uses its existing Suspense boundary and serves metadata at request time.
+Metadata can stream in browsers. The framework blocks on metadata for recognised HTML-limited
+crawlers. Image handlers use the default Node.js runtime, supported flexbox styles and Next.js's bundled
+font. Rendering requires no browser or external asset fetch. The landing preview can be prerendered.
+[Next.js ImageResponse](https://nextjs.org/docs/app/api-reference/functions/image-response)
+[Next.js metadata streaming](https://nextjs.org/docs/app/api-reference/functions/generate-metadata#streaming-metadata)
+
+Invalid UUIDs are rejected before any database request. Missing records, unsupported schema versions
+and invalid payloads get a plain report-image HTTP 404. Temporary lookup failures get HTTP 503.
+These responses disclose no database details, and unavailable report metadata omits financial claims
+and image URLs. Report image responses carry the same private/no-store, no-referrer and robots
+headers as report pages. There is no persistent report preview cache or sitemap listing. Reports are
+unlisted and available without sign-in. Social crawlers can retain fetched previews under their own
+caching rules.
 
 ### Transactional delivery
 

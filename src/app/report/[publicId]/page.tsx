@@ -1,9 +1,25 @@
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { notFound } from "next/navigation";
 import { SavedReportDashboard } from "@/components/calculator/saved-report";
 import { readPublicReport } from "@/leads/read-public-report";
+import { savedReportMetadata } from "@/social/metadata";
 
 type ReportPageProps = { params: Promise<{ publicId: string }> };
+
+// React shares this lookup between metadata and the dashboard within one render.
+const readReportForPage = cache((publicId: string) => readPublicReport(publicId));
+
+export async function generateMetadata({ params }: ReportPageProps) {
+  const { publicId } = await params;
+  const result = await readReportForPage(publicId);
+  if (result.status === "found") return savedReportMetadata(publicId, result.report);
+  return {
+    title: result.status === "invalid_id" || result.status === "not_found" ? "Report not found" : "Report unavailable",
+    description: "This saved TokenWise estimate is unavailable.",
+    openGraph: { images: [] },
+    twitter: { images: [] },
+  };
+}
 
 export default function PublicReportPage({ params }: ReportPageProps) {
   return (
@@ -15,7 +31,7 @@ export default function PublicReportPage({ params }: ReportPageProps) {
 
 async function ReportContent({ params }: ReportPageProps) {
   const { publicId } = await params;
-  const result = await readPublicReport(publicId);
+  const result = await readReportForPage(publicId);
   if (result.status === "invalid_id" || result.status === "not_found") notFound();
   if (result.status !== "found") {
     const message = result.status === "unsupported"
