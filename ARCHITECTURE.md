@@ -119,7 +119,9 @@ assumptions. It compares the catalogue date, calculation version and digest of t
 reviewed estimate before writing. Update the calculation version when calculation semantics change. Submitted
 totals and unknown fields are rejected. Partial and unresolved portfolios keep their visible estimates and require
 every workload to be priced before saving. The server derives intent from operational monthly savings. Below
-$50 requires price-alert opt-in, $50 through $1,000 saves a report, and above $1,000 records consultation interest.
+$50 requires a separate price-alert opt-in, $50 through $1,000 saves a report, and above $1,000 records
+interest in a fictional Meterline consultation. The lead form appears after the results. Signup and call interest
+use the existing lead intent and consent records. The project has no price-alert delivery or call booking.
 
 The report stores USD portfolio and workload totals, signed operational attribution, generic workload labels,
 catalogue model keys, task and quality enums, selected plan modes, conditional routing and commitment scenarios,

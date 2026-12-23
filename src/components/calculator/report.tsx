@@ -85,6 +85,9 @@ export function Results({ calculation, names, onEdit, actions }: {
   return (
     <div className="result-dashboard">
       <ReportSummary totals={totals} complete={complete} priced={priced} workloadCount={workloadCount} />
+      {complete && classification === "meterline_consultation" && actions?.meterline_consultation && (
+        <a className="action action-primary justify-self-start" href="#report-action">Request a Meterline call</a>
+      )}
       {totals && <div className="result-chart-grid">
         <SpendingChart totals={totals} complete={complete} />
         <AttributionChart totals={totals} complete={complete} />

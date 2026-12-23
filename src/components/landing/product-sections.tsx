@@ -20,7 +20,7 @@ export function ProductSections() {
       <section id="how-it-works" className="section shell" aria-labelledby="workflow-title">
         <p className="eyebrow">How it works</p>
         <h2 id="workflow-title" className="section-title">From workload to savings</h2>
-        <p className="section-intro">Here’s how the planned calculator will turn your usage into a cost estimate.</p>
+        <p className="section-intro">Turn your workload details into a cost estimate.</p>
         <ol className="step-grid">
           {steps.map(({ icon: Icon, title, copy }) => (
             <li className="info-card" key={title}>

@@ -2,6 +2,39 @@
 
 Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `git diff --check`. Leave `AI_INTAKE_ENABLED=false`. The ordinary test suite requires no live credentials.
 
+## GitHub Actions
+
+[CI](.github/workflows/ci.yml) runs on pushes to `main` and pull requests targeting `main`. It uses
+Ubuntu with Node.js 24, installs from `package-lock.json` using `npm ci`, and caches npm downloads.
+On a fresh local checkout, run `npm exec --offline -- next typegen` after installing dependencies
+and before `npm run typecheck`. CI runs this step before TypeScript because Next.js generates
+the route types locally.
+
+The workflow sets `AI_INTAKE_ENABLED=false`, `EMAIL_ENABLED=false`, and
+`TOKENWISE_FREE_REDIS_SMOKE=0`. The ordinary suite uses fixtures and mocks and should report
+609 passing tests with one opt-in Upstash test skipped. The workflow needs no provider secrets
+and performs no deployment. A newer run for the same Git ref cancels the superseded run.
+
+After the workflow is pushed, open the repository’s **Actions** tab, select **CI**, and open
+the run for the latest `main` commit. Match the commit SHA to the submission SHA and confirm
+the **Lint, typecheck, test and build** job is green. On a pull request, the same job appears in
+**Checks**. Use the `main` push run as evidence for the final submission commit.
+
+## Verification record
+
+| Evidence | Result |
+| --- | --- |
+| Offline automated tests | Prompt 13C passed 609 tests, including the 605 from Prompt 13A. The opt-in live Redis case was skipped in the offline run. |
+| Mocked provider tests | Groq extraction and failures, Supabase RPC responses, and Brevo delivery outcomes were tested with fixtures. Redis scripts also run against an in-memory simulator. |
+| Local production build | Earlier local browser checks used a production build with mocked upstreams for report saves and sharing. Prompt 13 served and inspected five 1200 × 630 previews from local fixture data. |
+| Isolated PostgreSQL | Prompt 12 applied both migrations and exercised database permissions, historical lookup, submission replay and delivery claims in PGlite. |
+| Earlier live Upstash | The opt-in Prompt 09D run passed against live Upstash using isolated keys and synthetic usage. |
+| User-confirmed live Supabase | The owner applied both migrations and confirmed the public report smoke test and browser retrieval. |
+| User-confirmed live Brevo | The owner confirmed receipt of a report email and a Supabase delivery state of `accepted`. |
+| User-confirmed local Open Graph | The owner confirmed local image verification. External social crawler previews remain unverified. |
+| Live Groq | A prior request returned HTTP 400. Successful live extraction remains unverified and intake stays disabled. |
+| Production deployment | Pending. Local production builds do not exercise the final public origin. |
+
 ## Pricing and quality catalogue audit
 
 Prompt 13A regressions cover the Gemini 4 default output and unified context boundaries, the trailing

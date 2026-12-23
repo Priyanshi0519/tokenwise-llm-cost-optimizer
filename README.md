@@ -1,5 +1,19 @@
 # TokenWise
 
+TokenWise estimates LLM API spending and compares practical ways to reduce it. The calculator is
+free and requires no account.
+
+## What TokenWise stores
+
+Manual calculator drafts are saved in this browser’s local storage (localStorage). When AI intake is enabled,
+our server sends your description to Groq, whose data handling is subject to its terms.
+TokenWise keeps raw AI descriptions and extraction evidence out of its report database.
+
+If you choose to save a report, Supabase stores your email and any optional contact details
+separately from the report. Anyone with the link can view its shareable workload estimates and
+recommendations. Contact details stay out of the report. When enabled, Brevo sends the report
+email. Social platforms may retain previews they fetch.
+
 ## Enable report saving and lead capture
 
 1. Keep the Data API enabled in the Supabase Free project. For a fresh database, apply
@@ -23,7 +37,8 @@
    URL to view the stored estimate. See the [database verification steps](TESTS.md#opt-in-supabase-verification).
 
 Saving requires a complete estimate and acknowledgement that anyone with the link can view its financial
-estimates and recommendations. Share reports only with intended readers. Reports are unlisted and available
+estimates and recommendations. The server recalculates the estimate from the submitted workload inputs before
+saving the shareable projection. Share reports only with intended readers. Reports are unlisted and available
 without an account. Search indexing directives do not control access. The saved report excludes contact fields,
 original workload names, descriptions, and editable drafts. Contact fields and any alert or consultation interest
 are stored separately. See [database architecture](ARCHITECTURE.md#report-persistence-and-leads).
@@ -46,6 +61,11 @@ a link. Share links only with readers who should see the estimate.
 
 ## Transactional report email on Brevo Free
 
+TokenWise uses Brevo instead of the assignment’s listed email providers because the project
+required a zero-expenditure route and implemented transactional delivery using a restricted
+key on Brevo’s Free plan. The owner confirmed receipt of a report email from this integration.
+This is a provider substitution. [Verification record](TESTS.md#verification-record)
+
 Add and verify the sender address in Brevo. Use a restricted API key with **Transactional email → All** and
 **None** for every other resource. TokenWise only calls the transactional send endpoint. Brevo documents
 300 sends per day on Free. Sending remains subject to account approval, sender verification, and provider limits.
@@ -57,8 +77,6 @@ Delivery stays off until `EMAIL_ENABLED=true` is explicitly configured. Producti
 deployment origin in `APP_BASE_URL`. A localhost link is reachable only on the development machine.
 Follow the [one-email verification procedure](TESTS.md#opt-in-brevo-verification) before enabling wider use.
 The email status reports Brevo acceptance for sending. Verify inbox receipt manually during that procedure.
-
-TokenWise is an early-stage LLM Cost Optimizer project. It includes a validated pricing and quality catalogue and deterministic engines for estimating text workload costs and evaluating savings. The planned product will help developers, engineering teams, and founders explore ways to reduce API expenditure.
 
 ## Local setup
 
@@ -80,6 +98,12 @@ Requirements: Node.js 20.9 or newer and npm.
 4. Open [http://localhost:3000](http://localhost:3000).
 
 ## Project checks
+
+GitHub Actions runs lint, type-checking, the offline tests, and a production build on pushes to
+`main` and pull requests targeting `main`. The workflow uses Ubuntu, Node.js 24, and a lockfile-keyed
+npm cache with `npm ci`. It generates Next.js route types before type-checking a fresh checkout.
+Provider credentials are unnecessary. AI intake, email delivery, and the opt-in live Upstash test
+are disabled. See the [CI verification steps](TESTS.md#github-actions).
 
 ```bash
 npm run lint
@@ -112,17 +136,25 @@ cache-write changes for relevant models. Under **Advanced assumptions**, use **G
 to distinguish independent requests from follow-ups. If the pattern is unknown, projection assumes a
 short follow-up can reprocess the prior turn’s tail. Enter provider-reported cache reads under
 **Current usage**. Long decode is outside the calculator’s default token limits.
-[Pricing audit](src/data/PRICING_SOURCES.md#december-23-2026-audit)
+[Pricing audit](PRICING_SOURCES.md#december-23-2026-audit)
 
 The report uses horizontal CSS bars with visible labels and USD values. The attribution chart presents the engine's marginal changes in order: model switching, routing, caching and batching. Negative contributions extend left of zero. Conditional routing and capacity scenarios sit in a separate section. Workload recommendations identify the models and task quality tiers, with expandable standard uncached alternatives, assumptions and evidence. Pricing notes give the verification date and official pricing links for models in the report. Native disclosures support keyboard operation, with visible focus indicators and text for each chart value.
 
-The report uses the engine's CTA classification. Savings below $50 show price-drop alert information, savings from $50 through $1,000 link to the recommendations, and savings above $1,000 show how to prepare for a Meterline consultation. Incomplete reports guide users back to the editor. The `Results` component consumes the existing calculation, display names and edit callback. Prompt 11 can supply actions through `ReportActions` when lead capture or delivery is available. Keep persistence, public identity and email delivery at that integration boundary. Before sharing a report publicly, use a public payload with safe workload labels and keep contact information in the lead record.
+Email is requested after results, when the user chooses to submit the lead form. Below $50 in
+projected monthly operational savings, including zero, users can select **Tell me when prices drop
+for my stack** and separately opt into future notifications. The signup is saved. Notification
+delivery is unavailable. From $50 through $1,000 inclusive, users get the standard report action.
+Above $1,000, **Request a Meterline call** records consultation interest. Meterline is fictional
+and the demo only records interest. Incomplete reports guide users back to the editor.
 
 The production dashboard was checked in headless Chrome at 360, 390, 768, 1024 and 1440 CSS px. See [dashboard verification](TESTS.md#prompt-10-dashboard-coverage) for the checks and remaining coverage.
 
 ## AI-assisted workload intake
 
 The **AI-assisted** tab offers manual entry even when extraction is disabled. The server checks client identity and distributed limits in Upstash Redis before calling Groq. Missing configuration, Redis failures and ambiguous admission results block dispatch. See [security architecture and recovery](ARCHITECTURE.md) and [offline and opt-in tests](TESTS.md).
+
+Live extraction remains disabled after a Groq HTTP 400. Successful extraction is covered by
+mocked provider tests. Production deployment has yet to occur. [Verification record](TESTS.md#verification-record)
 
 **Keep `AI_INTAKE_ENABLED=false` until you explicitly enable it after verification.** Keep Groq and Upstash on unbilled Free plans for $0 actual expenditure. The old guard applied the 131,072-token model ceiling to the 8,000 TPM quota, blocking every extraction. Prompt 09D uses an estimate from each serialized request for operational admission and independently reserves $0.022672 against the hard $5 daily list-price-equivalent ceiling. Actual usage may exceed the estimate. Groq enforces its own account limits. [Groq free-plan limits](https://console.groq.com/docs/rate-limits)
 
@@ -155,7 +187,12 @@ The calculator uses the local research snapshot and assumes representative token
 
 ## Pricing and quality catalogue
 
-The 2026-12-21 research snapshot covers 21 models across seven providers. The raw pricing and quality datasets live in `src/data/`. Zod schemas and cross-dataset checks in `src/catalogue/` validate the records before the model and quality lookup modules expose them. Records use the case-sensitive composite key `providerId:modelId` so direct and hosted models keep their own prices and evidence. The source references, methodology and workbook live alongside the JSON. [Pricing sources](src/data/PRICING_SOURCES.md) · [Quality tiers](src/data/MODEL_TIERS.md) · [Research workbook](src/data/model_pricing_research.xlsx)
+The 2026-12-21 research snapshot contains 21 model records across seven providers, including
+one Groq preview and one Groq enterprise quote-only entry. Groq has two public-price production
+entries. DeepSeek has no distinct mid-tier entry. Claude Sonnet 5.5 is active legacy and Sonnet 5.6
+awaits a complete evidence profile across all six tasks. Hosted entries retain their own pricing,
+limits and evidence. The validated JSON and December 21 workbook live in `src/data/`. The root
+pricing and quality references include the December 23 audit corrections. [Pricing sources](PRICING_SOURCES.md) · [Quality tiers](MODEL_TIERS.md) · [Research workbook](src/data/model_pricing_research.xlsx)
 
 Default cost eligibility requires a current or production model with supported numeric standard input and output rates across its active bands. The 19 eligible models include two from DeepSeek, which has no distinct mid-tier model in this snapshot. Groq's publicly priced mid-tier model is a preview available through explicit opt-in. Another Groq model requires an enterprise quote. Together AI is included as an additional provider.
 

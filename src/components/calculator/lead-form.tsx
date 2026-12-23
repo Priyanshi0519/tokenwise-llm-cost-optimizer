@@ -12,8 +12,8 @@ import { SavedReportActions } from "./saved-report-actions";
 
 const copy = {
   report: ["Save my report", "", "save your estimate"],
-  price_alert: ["Register interest in price-drop alerts", "Your price-drop alert interest has been registered.", "record your interest in future price-drop alerts"],
-  consultation: ["Request a consultation", "Your consultation request has been received.", "record your interest in a Meterline consultation"],
+  price_alert: ["Tell me when prices drop for my stack", "Your signup for future price-drop notifications was saved. Notification delivery is currently unavailable.", "record your opt-in for future price-drop notifications"],
+  consultation: ["Request a Meterline call", "Your interest in a Meterline call was saved for this demo. Meterline is fictional.", "record your interest in a Meterline call"],
 } as const;
 
 const failureMessages: Record<string, string> = {
@@ -109,9 +109,9 @@ export function LeadForm({ result, submission, intent }: {
         <form className="space-y-4" onSubmit={submit} noValidate aria-label={button} aria-describedby="lead-privacy">
           <p id="lead-privacy" className="text-sm text-slate-600">
             We store your email and any company, role and spending band you provide to {purpose}.
-            The shareable report contains financial estimates and model recommendations. Contact information and original
-            workload names are excluded. Anyone with the link can view the estimate. When email is enabled,
-            we send the report link to the address you enter.
+            Supabase stores these details separately from the shareable workload estimates and model recommendations.
+            Contact details and original workload names stay out of the public report. Anyone with the link can view
+            the estimate. When email is enabled, Brevo sends the report link to the address you enter.
           </p>
           <fieldset disabled={pending} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -136,7 +136,7 @@ export function LeadForm({ result, submission, intent }: {
             {intent === "price_alert" && <div>
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand-dark" {...field("alertConsent")} required />
-                I opt in to receive price-drop alerts when they become available.
+                I opt in to future price-drop notifications for my stack.
               </label>
               {fieldError("alertConsent")}
             </div>}

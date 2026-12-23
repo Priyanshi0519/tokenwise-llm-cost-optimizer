@@ -14,6 +14,7 @@ import { leadLimiter } from "@/leads/rate-limit";
 import { supabaseLeadWriter, type LeadWrite, type SaveLead } from "@/leads/supabase";
 import { LeadForm } from "@/components/calculator/lead-form";
 import { Results } from "@/components/calculator/report";
+import { ClosingSections } from "@/components/landing/closing-sections";
 import { fakeRedis } from "./fixtures/redis";
 
 vi.mock("server-only", () => ({}));
@@ -50,6 +51,24 @@ function post(body: unknown, dependencies: Pick<Parameters<typeof handleLead>[1]
 }
 
 describe("lead submission", () => {
+  it.each([
+    ["1000", "price_alert", true], ["1000000", "consultation", false],
+  ] as const)("passes the validated %s-request CTA intent and consent to the persistence layer", async (monthlyRequests, intent, alertConsent) => {
+    const fixture = validateDraft({ ...draft, workloads: [{ ...draft.workloads[0], monthlyRequests }] }).submission!;
+    const result = calculatePortfolio(fixture).result;
+    if (result.kind !== "success") throw new Error("Expected a complete report");
+    const save = vi.fn<SaveLead>().mockResolvedValue(saved);
+    const response = await post({
+      idempotencyId: randomUUID(),
+      contact: { ...contact, intent, alertConsent },
+      reviewed: await reviewedReport(projectPublicReport(result)),
+      portfolio: portfolioForSubmission(fixture),
+    }, { limit: async () => 0, save });
+    expect(response.status).toBe(200);
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0][0].contact).toMatchObject({ intent, alertConsent, acknowledged: true });
+  });
+
   it("persists server-calculated totals and returns the actual report ID and share URL without private fields", async () => {
     const save = vi.fn<SaveLead>().mockResolvedValue(saved);
     const response = await post({ ...await payload(), contact: { ...contact, company: "Private Corp", role: "Engineer", spendBand: "from_100_to_999" } }, { limit: async () => 0, save });
@@ -206,8 +225,8 @@ describe("validation and CTA", () => {
 describe("lead capture rendering", () => {
   it.each([
     ["report", "Save my report"],
-    ["price_alert", "Register interest in price-drop alerts"],
-    ["consultation", "Request a consultation"],
+    ["price_alert", "Tell me when prices drop for my stack"],
+    ["consultation", "Request a Meterline call"],
   ] as const)("renders labelled controls and acknowledgement for %s", (intent, label) => {
     if (calculation.result.kind !== "success") throw new Error();
     const markup = renderToStaticMarkup(createElement(LeadForm, { intent, submission, result: calculation.result }));
@@ -216,6 +235,24 @@ describe("lead capture rendering", () => {
     expect(markup).toContain('name="acknowledged"');
     expect(markup).toContain("Anyone with the link");
     expect(markup.includes('name="alertConsent"')).toBe(intent === "price_alert");
+    if (intent === "price_alert") {
+      const checkbox = markup.match(/<input[^>]*name="alertConsent"[^>]*>/)?.[0];
+      expect(checkbox).toContain('type="checkbox"');
+      expect(checkbox).toContain('required=""');
+      expect(checkbox).not.toContain('checked=');
+    }
+  });
+
+  it("puts the consultation link after the totals and the email field inside its results action", () => {
+    if (calculation.result.kind !== "success") throw new Error("Expected a complete report");
+    const markup = renderToStaticMarkup(createElement(Results, {
+      calculation: { ...calculation, classification: "meterline_consultation" },
+      names: new Map(), onEdit: () => {},
+      actions: { meterline_consultation: createElement(LeadForm, { intent: "consultation", submission, result: calculation.result }) },
+    }));
+    expect(markup.indexOf('id="portfolio-summary"')).toBeLessThan(markup.indexOf('href="#report-action"'));
+    expect(markup.indexOf('id="report-action"')).toBeLessThan(markup.indexOf('id="lead-email"'));
+    expect(markup).toContain("Meterline is fictional. This demo records call interest only.");
   });
 
   it("does not render a lead action for an incomplete report", () => {
@@ -228,6 +265,18 @@ describe("lead capture rendering", () => {
     expect(markup).toContain("Complete your estimate");
     expect(markup).not.toContain("Save my report");
   });
+});
+
+it("publishes the same storage and sharing disclosures on the landing page and in both documents", () => {
+  const landing = renderToStaticMarkup(createElement(ClosingSections));
+  const copy = readFileSync("LANDING_COPY.md", "utf8");
+  const readme = readFileSync("README.md", "utf8").replace(/\s+/g, " ");
+  for (const question of ["Is my data stored?", "What happens when I save or share a report?"]) {
+    const paragraph = copy.split(`### ${question}`)[1]?.trim().split(/\r?\n\r?\n/)[0];
+    expect(paragraph).toBeTruthy();
+    expect(landing).toContain(paragraph);
+    expect(readme).toContain(paragraph);
+  }
 });
 
 describe("server transport and rate limit", () => {

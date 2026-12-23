@@ -3,18 +3,19 @@ import { ActionLink } from "@/components/ui/action-link";
 
 const principles = [
   { title: "Deterministic calculations", copy: "The same inputs and rates will produce the same estimate." },
-  { title: "Official pricing sources", copy: "Estimates will use published provider rates." },
-  { title: "Transparent assumptions", copy: "Reports will show which inputs and assumptions drive the estimate." },
-  { title: "No mandatory signup", copy: "The calculator is designed to work without an account." },
-  { title: "No API keys required", copy: "You’ll be able to estimate costs without connecting your provider accounts." },
+  { title: "Official pricing sources", copy: "Estimates use a dated snapshot of published provider rates." },
+  { title: "Transparent assumptions", copy: "Reports show which assumptions drive the estimate." },
+  { title: "No mandatory signup", copy: "Use the calculator without an account." },
+  { title: "No API keys required", copy: "Estimate costs without connecting your provider accounts." },
 ];
 
 const faqs = [
-  { question: "Is TokenWise free?", answer: "Yes. The calculator is planned as a free tool with no account required. It is currently under development." },
-  { question: "How accurate are the savings estimates?", answer: "The planned estimates will depend on the usage you enter, published rates and the assumptions shown in your report. Your actual bill may differ as usage or rates change." },
-  { question: "Is my data stored?", answer: "The current site does not collect workload or contact information. Storage details for future features will be explained when they become available." },
-  { question: "Which LLM providers are in the research catalogue?", answer: "The research snapshot covers OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, Groq and Together AI. The calculator is still under development." },
-  { question: "Do I need to connect my API keys?", answer: "No. The calculator is designed to estimate costs from workload details without asking for your LLM API keys." },
+  { question: "Is TokenWise free?", answer: "Yes. The calculator is free and requires no account." },
+  { question: "How accurate are the savings estimates?", answer: "Estimates use your workload inputs, published rates and the assumptions shown in your report. Your actual bill may differ." },
+  { question: "Is my data stored?", answer: "Manual calculator drafts are saved in this browser’s local storage (localStorage). When AI intake is enabled, our server sends your description to Groq, whose data handling is subject to its terms. TokenWise keeps raw AI descriptions and extraction evidence out of its report database." },
+  { question: "What happens when I save or share a report?", answer: "If you choose to save a report, Supabase stores your email and any optional contact details separately from the report. Anyone with the link can view its shareable workload estimates and recommendations. Contact details stay out of the report. When enabled, Brevo sends the report email. Social platforms may retain previews they fetch." },
+  { question: "Which LLM providers are in the research catalogue?", answer: "The research snapshot covers OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, Groq and Together AI." },
+  { question: "Do I need to connect my API keys?", answer: "No. The calculator estimates costs from workload details without asking for your LLM API keys." },
 ];
 
 export function ClosingSections() {
@@ -24,7 +25,7 @@ export function ClosingSections() {
         <div>
           <p className="eyebrow">Trust and transparency</p>
           <h2 id="trust-title" className="section-title">See how the numbers add up</h2>
-          <p className="section-intro">The calculator is being designed around these principles.</p>
+          <p className="section-intro">See the rates and assumptions behind each estimate.</p>
         </div>
         <dl className="trust-list">
           {principles.map(({ title, copy }) => (
@@ -50,7 +51,7 @@ export function ClosingSections() {
       </section>
       <section className="section shell" aria-labelledby="cta-title">
         <div className="closing-cta">
-          <div><h2 id="cta-title">Smarter model choices. Lower AI costs.</h2><p>The free workload calculator is under development.</p></div>
+          <div><h2 id="cta-title">Smarter model choices. Lower AI costs.</h2><p>Estimate your workload costs with the free calculator.</p></div>
           <ActionLink href="/calculator">Calculate savings</ActionLink>
         </div>
       </section>
