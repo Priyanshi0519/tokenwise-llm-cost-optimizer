@@ -13,10 +13,17 @@
 - Benchmarks are labeled separately from documentation-based engineering assessment. All evidence is tied to the indicated release and, when available, effort and benchmark version.
 - Do not combine scores across benchmark versions or treat different harnesses as equivalent. No live application evaluations conducted.
 - Classification and extraction use structured output and instruction following as proxies; semantic accuracy must be verified. Summarisation uses context reasoning or explicit documentation as proxies, not proof of faithful compression. RAG combines retrieval and generation; evidence here concerns generation or context use only.
-- For model choice, use cost only after quality, availability, and context requirements are satisfied; do not auto-downgrade missing tiers.
+- For model choice, use cost only after quality, availability, and context requirements are satisfied; do not auto-downgrade missing tiers. An active legacy model can be evaluated for workloads already on that model.
 - Hosted model quality depends on runtime, quantization, model snapshot and settings.
 
 ## Quality matrix
+
+The December 23, 2026 audit retained the December 21 assessment rows and benchmark context. Claude
+Sonnet 5.5 is active legacy. Independent Sonnet 5.6 results cover coding and agent proxies at specified
+efforts, including FrontierCode-AA 2.0 and Terminal-Bench 4.1. The reviewed sources did not establish
+six defensible task assessments, particularly for chat, classification and extraction accuracy,
+faithful summarisation, and retrieval-grounded QA. Sonnet 5.6 remains outside automatic recommendations.
+The provider documents different default effort settings for the two releases. [Sonnet 5.5 model card](https://platform.claude.com/docs/en/models/sonnet-5-5/overview) · [Sonnet 5.6 model card](https://platform.claude.com/docs/en/models/sonnet-5-6/overview) · [Artificial Analysis evaluation](https://artificialanalysis.ai/models/claude-sonnet-5-6)
 
 | Provider | Exact model ID | Chat | Classification / extraction | Summarisation | Code generation | RAG / QA | Agentic multi-step |
 | --- | --- | --- | --- | --- | --- | --- | --- |

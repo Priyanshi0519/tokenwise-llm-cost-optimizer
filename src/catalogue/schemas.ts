@@ -4,7 +4,7 @@ export const providerIdSchema = z.enum([
   "openai", "anthropic", "google", "mistral", "deepseek", "groq", "together",
 ]);
 const categorySchema = z.enum(["flagship", "mid-tier", "smallest"]);
-const availabilitySchema = z.enum(["current", "production", "preview", "enterprise_contact_sales"]);
+const availabilitySchema = z.enum(["current", "production", "active_legacy", "preview", "enterprise_contact_sales"]);
 const statusSchema = z.enum(["supported", "unsupported", "unknown", "not_applicable"]);
 export const taskTypeSchema = z.enum([
   "chat", "classification_extraction", "summarisation", "code_generation", "rag_qa", "agentic_multi_step",
@@ -151,6 +151,8 @@ const conditionMetadataSchema = z.strictObject({
   notes: text.optional(),
   regionalUSOnlyMultiplier: multiplier.nullable().optional(),
   defaultMaxOutputTokens: tokenLimit.optional(),
+  longDecodeMaxOutputTokens: tokenLimit.optional(),
+  implicitCacheRecomputeTokens: tokenLimit.optional(),
   contextType: z.enum(["unified", "separate_input_output_limits"]).optional(),
   explicitCacheStorageUsdPerMillionTokenHour: price.nullable().optional(),
   regionalInferencePremium: price.optional(),
@@ -238,6 +240,18 @@ const modelSchema = z.strictObject({
   }
   if (new Set(model.pricingBands.map(band => band.bandId)).size !== model.pricingBands.length) {
     context.addIssue({ code: "custom", path: ["pricingBands"], message: "Pricing band IDs must be unique within each model" });
+  }
+  const { longDecodeMaxOutputTokens, contextType, implicitCacheRecomputeTokens } = model.contextAndTimeConditions;
+  if (longDecodeMaxOutputTokens !== undefined && (
+    model.maxOutputTokens === null || longDecodeMaxOutputTokens <= model.maxOutputTokens ||
+    model.contextWindowTokens === null || longDecodeMaxOutputTokens > model.contextWindowTokens || contextType !== "unified"
+  )) {
+    context.addIssue({ code: "custom", path: ["contextAndTimeConditions", "longDecodeMaxOutputTokens"],
+      message: "Long decode must extend the default output limit within the unified context window" });
+  }
+  if (implicitCacheRecomputeTokens !== undefined && model.features.caching.status !== "supported") {
+    context.addIssue({ code: "custom", path: ["contextAndTimeConditions", "implicitCacheRecomputeTokens"],
+      message: "An implicit cache window requires supported caching" });
   }
 });
 

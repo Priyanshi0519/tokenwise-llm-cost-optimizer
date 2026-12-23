@@ -2,6 +2,13 @@
 
 **Verification date:** 2026-12-21. **Currency:** USD per 1,000,000 tokens unless stated otherwise. **Scope:** 21 records across 7 providers. One Groq record is enterprise-only and quote-based; one is preview. This is a public-document snapshot, not a live API execution or invoice audit.
 
+## December 23, 2026 audit
+
+- Anthropic lists Sonnet 5.5 as active legacy and Sonnet 5.6 as the latest Sonnet release, launched December 21. The official model pages show the same $2 input and $10 output per million tokens for both. Sonnet 5.5 stays selectable for existing workloads. Sonnet 5.6 awaits a complete six-task evidence profile. [Sonnet 5.5 model card](https://platform.claude.com/docs/en/models/sonnet-5-5/overview) · [Sonnet 5.6 model card](https://platform.claude.com/docs/en/models/sonnet-5-6/overview)
+- The Gemini 4 projection accounts for a 2,050-token trailing recomputation window. Short follow-ups can reprocess 2,050 prior tokens in addition to new input. Independent requests can reuse a common prefix subject to the current request’s trailing window. Reported cache reads already reflect provider accounting. [Google caching](https://aistudio.google.com/docs/caching#multi-turn-delta-rule)
+- Carbon and Neon use the 65,536-token default synchronous output limit in normal estimates, within the shared 1,048,576-token context. Long decode is separately documented and outside calculator estimates. [Carbon](https://aistudio.google.com/docs/models/gemini-4-carbon) · [Neon](https://aistudio.google.com/models/neon) · [Long decode](https://aistudio.google.com/docs/long-decode)
+- The December 21 list-price tables and 21 records are retained. The workbook is the December 21 research artefact. The catalogue JSON and these notes carry the December 23 corrections. Gemini 4’s announced January 12, 2027 non-batch write change stays separate from the snapshot. [Google pricing change](https://aistudio.google.com/docs/caching#gemini-4-caching-pricing-changes)
+
 ## Selection and status conventions
 
 Provider category is an explicit selection judgment based on current positioning, general-purpose text generation, availability and size where known. It does not imply task-specific quality. We prioritize current recommended / GA models, and label any necessary preview or restricted model. The seven-provider selection contains 20 public standard-price records, including Groq preview, and one enterprise-only row. DeepSeek has no distinct mid-tier model. Groq has only two public-price production text models; its preview option is not equivalent to production availability.
@@ -242,7 +249,7 @@ Future change (do not apply on 2026-12-21): `{"effectiveFrom": "2027-03-01", "ti
 
 ## Claude Sonnet 5.5 (`claude-sonnet-5-5`)
 
-- Provider: Anthropic; developer: Anthropic; category: mid-tier; availability: current. Balanced Claude line; everyday work and coding.
+- Provider: Anthropic; developer: Anthropic; category: mid-tier; availability: active legacy. Existing workloads remain eligible.
 - Context window: 1,000,000 tokens; max output: 128000; minimum cacheable prefix: 512. Source reports 1M and 128K (normalized decimal tokens). Verify account-level API Models response if limits matter.
 - caching: **supported**. Exact cached prefix with cache_control or automatic breakpoint. Write/refresh retention 5 or 60 minutes; minimum 512 tokens. Up to four explicit breakpoints; read lookup limited to 20 preceding blocks. Input, write and read categories are charged separately, not twice.
 - cacheWrite: **supported**. Exact cached prefix with cache_control or automatic breakpoint. Write/refresh retention 5 or 60 minutes; minimum 512 tokens. Up to four explicit breakpoints; read lookup limited to 20 preceding blocks. Input, write and read categories are charged separately, not twice.
@@ -254,9 +261,9 @@ Future change (do not apply on 2026-12-21): `{"effectiveFrom": "2027-03-01", "ti
 - Caching: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 - Batch: https://platform.claude.com/docs/en/build-with-claude/batch-processing
 - Verified: 2026-12-21
-- Notes: Opus 5.5 is also current. Fable selected above Opus as highest-capability general model, Sonnet as balance; Mythos restricted, omitted. No future prices applied.
+- Notes: Active legacy as verified on 2026-12-23. Retains its published rates and existing quality evidence.
 - Historical date: 2026-10-07 (Cache read rate changed from $0.20 to $0.10 per million). https://www.anthropic.com/claude-haiku-5-5
-- Additional official sources: https://platform.claude.com/docs/en/models/overview
+- Additional official sources: https://platform.claude.com/docs/en/models/sonnet-5-5/overview
 - Conditions: `{"contextThresholdTokens": null, "thresholdOperator": null, "appliesTo": null, "timeDependent": false, "regionalUSOnlyMultiplier": 1.1}`
 
 **Band `base`:** `{"kind": "unconditional"}`. Effective start not separately published. 
@@ -332,8 +339,8 @@ Future change (do not apply on 2026-12-21): `{"effectiveFrom": "2027-03-01", "ti
 ## Gemini Carbon (`gemini-4-carbon`)
 
 - Provider: Google Gemini; developer: Google Gemini; category: flagship; availability: current. Official strongest reasoning model.
-- Context window: 1,048,576 tokens; max output: 1048576; minimum cacheable prefix: 4096. Unified 1,048,576 across input/output; synchronous default maximum output 65,536; long decode can use remaining unified context up to 1,048,576. Output pricing includes thinking.
-- caching: **supported**. Implicit only, 4096-token prefix minimum, 95% cache discount; RAM retention up to 24 hours best-effort, durable eviction storage up to 12 hours; no storage fee or current write surcharge.
+- Context window: 1,048,576 tokens; default synchronous max output: 65,536; minimum cacheable prefix: 4,096. Long decode can use remaining unified context up to 1,048,576. Output pricing includes thinking.
+- caching: **supported**. Implicit only, 4,096-token prefix minimum and 95% read discount. The trailing 2,050 tokens are recomputed, and short follow-ups can also reprocess the previous turn’s tail. Best-effort RAM retention up to 24 hours and durable storage up to 12 hours. The snapshot carries no storage or write fees.
 - cacheWrite: **not_applicable**. Implicit only, 4096-token prefix minimum, 95% cache discount; RAM retention up to 24 hours best-effort, durable eviction storage up to 12 hours; no storage fee or current write surcharge.
 - batch: **supported**. Batch API 50% of standard, asynchronous; input file or inline under 20 MB; official cached-input rate confirms combination. Batch excluded from Jan 12 write change.
 - cacheAndBatch: **supported**. Batch API 50% of standard, asynchronous; input file or inline under 20 MB; official cached-input rate confirms combination. Batch excluded from Jan 12 write change.
@@ -346,7 +353,7 @@ Future change (do not apply on 2026-12-21): `{"effectiveFrom": "2027-03-01", "ti
 - Notes: Gemini Developer API paid global text, not Vertex. Grounding and tool charges excluded.
 - Historical date: 2026-12-01 (Current standard input and output rates follow introductory period ending November 30; timezone not specified). https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-carbon-now-available/
 - Additional official sources: https://aistudio.google.com/docs/choosing-a-model, https://aistudio.google.com/docs/deprecations
-- Conditions: `{"contextThresholdTokens": null, "timeDependent": false, "defaultMaxOutputTokens": 65536, "contextType": "unified", "explicitCacheStorageUsdPerMillionTokenHour": null}`
+- Conditions: `{"contextThresholdTokens": null, "timeDependent": false, "longDecodeMaxOutputTokens": 1048576, "implicitCacheRecomputeTokens": 2050, "contextType": "unified", "explicitCacheStorageUsdPerMillionTokenHour": null}`
 
 **Band `base`:** `{"kind": "unconditional"}`. Effective start not separately published. Separate write price is not charged for implicit caching as of verification; Flash-Lite explicit cache storage is separately charged.
 
@@ -368,8 +375,8 @@ Future change (do not apply on 2026-12-21): `{"effectiveFrom": "2027-01-12", "sc
 ## Gemini Neon (`gemini-4-neon`)
 
 - Provider: Google Gemini; developer: Google Gemini; category: mid-tier; availability: current. Recommended for faster complex work; priced below Carbon.
-- Context window: 1,048,576 tokens; max output: 1048576; minimum cacheable prefix: 4096. Unified 1,048,576 across input/output; synchronous default maximum output 65,536; long decode can use remaining unified context up to 1,048,576. Output pricing includes thinking.
-- caching: **supported**. Implicit only, 4096-token prefix minimum, 95% cache discount; RAM retention up to 24 hours best-effort, durable eviction storage up to 12 hours; no storage fee or current write surcharge.
+- Context window: 1,048,576 tokens; default synchronous max output: 65,536; minimum cacheable prefix: 4,096. Long decode can use remaining unified context up to 1,048,576. Output pricing includes thinking.
+- caching: **supported**. Implicit only, 4,096-token prefix minimum and 95% read discount. The trailing 2,050 tokens are recomputed, and short follow-ups can also reprocess the previous turn’s tail. Best-effort RAM retention up to 24 hours and durable storage up to 12 hours. The snapshot carries no storage or write fees.
 - cacheWrite: **not_applicable**. Implicit only, 4096-token prefix minimum, 95% cache discount; RAM retention up to 24 hours best-effort, durable eviction storage up to 12 hours; no storage fee or current write surcharge.
 - batch: **supported**. Batch API 50% of standard, asynchronous; input file or inline under 20 MB; official cached-input rate confirms combination. Batch excluded from Jan 12 write change.
 - cacheAndBatch: **supported**. Batch API 50% of standard, asynchronous; input file or inline under 20 MB; official cached-input rate confirms combination. Batch excluded from Jan 12 write change.
@@ -382,7 +389,7 @@ Future change (do not apply on 2026-12-21): `{"effectiveFrom": "2027-01-12", "sc
 - Notes: Gemini Developer API paid global text, not Vertex. Grounding and tool charges excluded.
 - Historical date: 2026-11-18 (Launch standard input, output and cache-read rates). https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/
 - Additional official sources: https://aistudio.google.com/docs/choosing-a-model, https://aistudio.google.com/docs/deprecations
-- Conditions: `{"contextThresholdTokens": null, "timeDependent": false, "defaultMaxOutputTokens": 65536, "contextType": "unified", "explicitCacheStorageUsdPerMillionTokenHour": null}`
+- Conditions: `{"contextThresholdTokens": null, "timeDependent": false, "longDecodeMaxOutputTokens": 1048576, "implicitCacheRecomputeTokens": 2050, "contextType": "unified", "explicitCacheStorageUsdPerMillionTokenHour": null}`
 
 **Band `base`:** `{"kind": "unconditional"}`. Effective start not separately published. Separate write price is not charged for implicit caching as of verification; Flash-Lite explicit cache storage is separately charged.
 

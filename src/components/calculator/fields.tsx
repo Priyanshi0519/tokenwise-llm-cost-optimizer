@@ -30,7 +30,7 @@ export function Fields({ line, errors, onChange, provenance }: {
   }
   function value(field: Field) {
     return field.startsWith("current.") ? line.current[field.slice(8) as keyof WorkloadDraft["current"]]
-      : String(line[field as keyof WorkloadDraft]);
+      : String(line[field as keyof WorkloadDraft] ?? "");
   }
   function update(field: Field, next: string) {
     if (field.startsWith("current.")) onChange({ ...line, current: { ...line.current, [field.slice(8)]: next } }, field);

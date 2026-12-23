@@ -13,7 +13,9 @@ export function modelTokenLimitIssues(model: NonNullable<ReturnType<typeof getMo
     issues.push({ field: "inputTokensPerRequest", message: `Input exceeds the model's ${maxInput}-token maximum` });
   }
   if (model.maxOutputTokens !== null && output !== undefined && output > model.maxOutputTokens) {
-    issues.push({ field: "outputTokensPerRequest", message: `Output exceeds the model's ${model.maxOutputTokens}-token maximum` });
+    issues.push({ field: "outputTokensPerRequest", message: model.contextAndTimeConditions.longDecodeMaxOutputTokens
+      ? `Output exceeds the ${model.maxOutputTokens}-token default synchronous maximum. Long decode is outside this estimate.`
+      : `Output exceeds the model's ${model.maxOutputTokens}-token maximum` });
   }
   if (model.contextAndTimeConditions.contextType !== "separate_input_output_limits" &&
       model.contextWindowTokens !== null && (input ?? 0) + (output ?? 0) > model.contextWindowTokens) {

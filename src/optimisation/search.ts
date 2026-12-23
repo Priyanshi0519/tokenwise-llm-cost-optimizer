@@ -108,7 +108,9 @@ export function search(ctx: Context, pool: Candidate[]) {
     ? { ...routed, reason: "Illustrative split only. Measure the easy share and evaluate router errors before use." }
     : null;
   if (!best.strategies.length && !main.length) {
-    best.reason = "No eligible primary model. The baseline is retained for accounting only.";
+    best.reason = input.qualityRequirement === "must_stay_frontier"
+      ? "No qualifying Frontier model is available for this task under the selected constraints. The current cost is retained as a baseline."
+      : "No eligible primary model. The baseline is retained for accounting only.";
   }
   return {
     best, standalone, conditionalRouting, cacheReason, batchReason,

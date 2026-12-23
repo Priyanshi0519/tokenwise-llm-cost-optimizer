@@ -2,6 +2,15 @@
 
 Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `git diff --check`. Leave `AI_INTAKE_ENABLED=false`. The ordinary test suite requires no live credentials.
 
+## Pricing and quality catalogue audit
+
+Prompt 13A regressions cover the Gemini 4 default output and unified context boundaries, the trailing
+window for independent requests and follow-ups, the 2,049/2,050/2,051-token cutoff, and conservation
+of input buckets in mixed standard and batch plans. Baseline tests cover unchanged provider-reported
+cache reads. Calculator tests cover draft persistence, pricing freshness, the Frontier gap and the
+$900 to $675 example. A mocked historical report verifies the Sonnet 5.5 public identifier and stored
+amounts after reclassification as active legacy.
+
 ## Prompt 11 lead capture
 
 Run `npm.cmd test -- tests/leads.test.ts` in PowerShell. The tests exercise report projection and privacy,

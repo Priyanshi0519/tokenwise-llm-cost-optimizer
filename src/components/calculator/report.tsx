@@ -1,6 +1,7 @@
 import type { Calculation } from "@/calculator/calculation";
 import { pricingMessage } from "@/calculator/validation";
 import { getModelByKey } from "@/catalogue/models";
+import { pricingFreshness } from "@/catalogue/freshness";
 import { snapshot } from "@/catalogue/snapshot";
 import type { WorkloadOptimisationResult } from "@/optimisation/types";
 import { Disclosure } from "./fields";
@@ -14,21 +15,29 @@ function PricingNotes({ date, workloads }: { date: string; workloads: WorkloadOp
     : [line.workload.modelKey, ...line.selectedPlan.segments.map(({ cost }) => cost.modelKey),
       ...(line.conditionalRouting?.segments ?? []).map(({ cost }) => cost.modelKey), ...line.alternatives.map(model => model.modelKey)]));
   const sources = new Map<string, Set<string>>();
-  for (const key of modelKeys) {
-    const model = getModelByKey(key);
-    if (!model) continue;
+  const models = [...modelKeys].map(getModelByKey).filter(model => model !== undefined);
+  for (const model of models) {
     const url = model.pricingSourceUrl;
     const providers = sources.get(url) ?? new Set<string>();
     providers.add(model.providerName);
     sources.set(url, providers);
   }
+  const freshness = pricingFreshness(date, models, new Date().toISOString().slice(0, 10));
 
   return (
     <section className="result-surface result-panel" aria-labelledby="pricing-notes-title">
       <div>
         <h3 id="pricing-notes-title">Pricing assumptions and sources</h3>
         <p>Pricing snapshot <time dateTime={date}>{date}</time> · Catalogue verified <time dateTime={snapshot.pricing.verifiedAt}>{snapshot.pricing.verifiedAt}</time></p>
+        <p>These estimates use dated list prices. Check provider pricing before making a budget decision.</p>
       </div>
+      {freshness.olderThan90Days && <p className="calc-note">This pricing snapshot is at least 90 days old. Rates may have changed.</p>}
+      {freshness.cacheWriteChanges.map(change => <p className="calc-note" key={change.date}>
+        Google announced new Gemini 4 non-batch cache-write pricing starting{" "}
+        <time dateTime={change.date}>{change.date}</time>.{" "}
+        {change.effective && "That date has passed. "}The estimate uses the earlier snapshot rates.{" "}
+        <a className="result-source" href={change.sourceUrl}>Google caching and pricing details</a>
+      </p>)}
       <Disclosure title="What these estimates cover">
         <ul className="result-notes">
           <li>Costs project the entered monthly request volume and average input and billable output tokens. Annual figures assume the same usage and rates for 12 months.</li>
@@ -82,6 +91,7 @@ export function Results({ calculation, names, onEdit, actions }: {
       </div>}
       <section className="result-workload-list" aria-labelledby="report-workloads-title">
         <h3 id="report-workloads-title" tabIndex={-1}>Workload recommendations</h3>
+        <p className="text-sm text-slate-700">Quality tiers are evidence-based engineering assessments. Accuracy on your workload must be verified.</p>
         {result.workloads.map((line, index) => {
           const id = line.id ?? undefined;
           const name = (id && names.get(id)) || `Workload ${index + 1}`;

@@ -59,6 +59,23 @@ describe("public report retrieval and privacy", () => {
     expect(new Headers(init?.headers).get("apikey")).toBe(env.SUPABASE_SECRET_KEY);
   });
 
+  it("keeps archived Sonnet 5.5 estimates readable after the active legacy correction", async () => {
+    const modelKey = "anthropic:claude-sonnet-5-5";
+    const [line] = report.workloads;
+    const archived = { ...report, workloads: [{
+      ...line, modelKey, selectedPlan: { ...line.selectedPlan,
+        segments: line.selectedPlan.segments.map(segment => ({ ...segment, modelKey })),
+      },
+    }] };
+    const result = await readPublicReport(publicId, env, mockJson({ ...envelope, report: archived }));
+    expect(result).toEqual({ status: "found", report: archived });
+    if (result.status !== "found") throw new Error("Expected archived report");
+    const markup = renderToStaticMarkup(createElement(SavedReportDashboard, { report: result.report }));
+    expect(markup).toContain(modelKey);
+    expect(markup).toContain("$2,700");
+    expect(markup).toContain("2024-02-01");
+  });
+
   it.each(["invalid", "00000000-0000-0000-0000-000000000000", publicId + "/extra"])(
     "rejects invalid public UUID %s before reaching the database", async invalid => {
       const database = mockJson(null);

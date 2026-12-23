@@ -94,6 +94,17 @@ describe("task evidence and standard comparisons", () => {
     expect(result.monthlySavings).toBe(0);
     expect(result.alternativesReason).toMatch(/No other model/);
     expect(result.warnings.join(" ")).toMatch(/fails the selected/);
+    expect(result.selectedPlan.reason).toContain("No qualifying Frontier model");
+  });
+
+  it("does not recommend moving to a legacy model but still optimises its existing workload", () => {
+    const modelKey = "anthropic:claude-sonnet-5-5";
+    const comparison = run({ modelKey: "anthropic:claude-fable-5-2" });
+    expect(comparison.exclusions).toContainEqual({ modelKey, reason: expect.stringContaining("Active legacy") });
+    const incumbent = run({ modelKey, batchEligiblePercent: 50 }, fixed);
+    expect(incumbent.baseline.modelKey).toBe(modelKey);
+    expect(incumbent.selectedPlan.strategies).toEqual(["batching"]);
+    expect(incumbent.monthlySavings).toBe(225);
   });
 
   it("rejects unverified evidence even at the lowest requirement", () => {
@@ -163,8 +174,50 @@ describe("cache projections", () => {
   });
   it("prices implicit cache misses as ordinary input", () => {
     const result = run({ ...reuse, modelKey: "google:gemini-4-neon", inputTokensPerRequest: 5000 }, fixed, { cacheHitRate: 0.5 });
-    expect(result.selectedPlan.segments[0].cost).toMatchObject({ monthlyOrdinaryInputTokens: 250_000_000, monthlyCacheWriteTokens: 0 });
+    expect(result.selectedPlan.segments[0].cost).toMatchObject({
+      monthlyOrdinaryInputTokens: 352_500_000, monthlyCacheReadTokens: 147_500_000, monthlyCacheWriteTokens: 0,
+    });
     expect(result.monthlySavings).toBeGreaterThan(0);
+    reconcile(result);
+  });
+
+  it.each([
+    ["google:gemini-4-carbon", 400, 7550, 2450],
+    ["google:gemini-4-neon", 2049, 5901, 4099],
+    ["google:gemini-4-neon", 2050, 7950, 2050],
+    ["google:gemini-4-neon", 2051, 7949, 2051],
+  ] as const)("prices %s follow-ups with %i new tokens", (modelKey, fresh, read, ordinary) => {
+    const result = run({ modelKey, inputTokensPerRequest: 10_000, monthlyRequests: 1,
+      repeatedPrefixPercent: (10_000 - fresh) / 100 }, fixed, { cacheHitRate: 1, geminiCachePattern: "follow_up" });
+    expect(result.selectedPlan.segments[0].cost).toMatchObject({
+      monthlyCacheReadTokens: read, monthlyOrdinaryInputTokens: ordinary, monthlyCacheWriteTokens: 0,
+    });
+    reconcile(result);
+  });
+
+  it("caps independent Gemini requests at the current recomputation window without snapping back", () => {
+    const result = run({ modelKey: "google:gemini-4-neon", inputTokensPerRequest: 10_000, monthlyRequests: 1,
+      repeatedPrefixPercent: 96 }, fixed, { cacheHitRate: 1, geminiCachePattern: "independent" });
+    expect(result.selectedPlan.segments[0].cost).toMatchObject({
+      monthlyCacheReadTokens: 7950, monthlyOrdinaryInputTokens: 2050,
+    });
+    reconcile(result);
+  });
+
+  it("keeps the documented minimum prefix check for Gemini projections", () => {
+    const result = run({ modelKey: "google:gemini-4-neon", inputTokensPerRequest: 5000, repeatedPrefixPercent: 81.9 },
+      fixed, { cacheHitRate: 1, geminiCachePattern: "independent" });
+    expect(result.selectedPlan.strategies).toEqual([]);
+    expect(row(result, "caching").reason).toContain("4096-token minimum");
+  });
+
+  it("applies the Gemini cache window before billing a mixed standard and batch plan", () => {
+    const result = run({ modelKey: "google:gemini-4-neon", inputTokensPerRequest: 10_000, monthlyRequests: 2,
+      repeatedPrefixPercent: 96, batchEligiblePercent: 50 }, fixed, { cacheHitRate: 1 });
+    expect(result.selectedPlan.strategies).toEqual(["caching", "batching"]);
+    expect(result.selectedPlan.segments.map(({ cost }) => [cost.processingMode, cost.monthlyCacheReadTokens,
+      cost.monthlyOrdinaryInputTokens])).toEqual([["standard", 7550, 2450], ["batch", 7550, 2450]]);
+    reconcile(result);
   });
   it("does not infer a minimum from storage prices", () => {
     const result = run({ ...chat, ...reuse, modelKey: lite }, fixed, { cacheHitRate: 1, cacheStorage: { storedTokens: 2000, billableHours: 24 } });

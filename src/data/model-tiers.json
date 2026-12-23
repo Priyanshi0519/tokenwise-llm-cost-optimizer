@@ -21,7 +21,7 @@
       "Benchmarks are labeled separately from documentation-based engineering assessment. All evidence is tied to the indicated release and, when available, effort and benchmark version.",
       "Do not combine scores across benchmark versions or treat different harnesses as equivalent. No live application evaluations conducted.",
       "Classification and extraction use structured output and instruction following as proxies; semantic accuracy must be verified. Summarisation uses context reasoning or explicit documentation as proxies, not proof of faithful compression. RAG combines retrieval and generation; evidence here concerns generation or context use only.",
-      "For model choice, use cost only after quality, availability, and context requirements are satisfied; do not auto-downgrade missing tiers.",
+      "For model choice, use cost only after quality, availability, and context requirements are satisfied; do not auto-downgrade missing tiers. An active legacy model can be evaluated for workloads already on that model.",
       "Hosted model quality depends on runtime, quantization, model snapshot and settings."
     ],
     "researchCutoff": "2026-12-21"

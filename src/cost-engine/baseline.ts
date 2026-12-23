@@ -178,6 +178,7 @@ export function calculateBaselineCost(input: unknown, pricingOptions: unknown = 
     model.notes, band.notes, model.specificationNotes, model.effectiveDateExplanation, ...appliedRateNotes,
   ].filter(Boolean);
   if (model.availability === "preview") warnings.push("Preview model included by explicit opt-in.");
+  if (model.availability === "active_legacy") warnings.push("This active legacy model remains eligible for your existing workload.");
   if (getExplicitMaxInputTokens(model) === null) warnings.push("A separate maximum input limit is unverified.");
   if (model.contextWindowTokens === null) warnings.push("The context limit is unverified.");
   if (model.maxOutputTokens === null) warnings.push("A separate maximum output limit is unverified.");

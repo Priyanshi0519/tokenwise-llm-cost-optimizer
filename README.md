@@ -106,6 +106,14 @@ Run `npm test -- tests/calculator.test.ts tests/calculator-worker.test.ts tests/
 
 Load the example, select **Review workloads**, and calculate. With the 2026-12-21 snapshot, the report shows $900 current and $675 optimised monthly costs, with $225 monthly and $2,700 annual savings (25%). Complete portfolios with positive savings lead with the annual projection. Zero baselines have an unavailable percentage. A partial report labels its monthly figures as subtotals for priced workloads and offers an edit action for each affected workload. A fully unresolved report shows pricing guidance in place of the summary figures and charts.
 
+The calculator uses the December 21, 2026 pricing snapshot with catalogue corrections audited on
+December 23. Pricing notes flag snapshots at least 90 days old and show announced Gemini 4 non-batch
+cache-write changes for relevant models. Under **Advanced assumptions**, use **Gemini 4 cache traffic**
+to distinguish independent requests from follow-ups. If the pattern is unknown, projection assumes a
+short follow-up can reprocess the prior turn’s tail. Enter provider-reported cache reads under
+**Current usage**. Long decode is outside the calculator’s default token limits.
+[Pricing audit](src/data/PRICING_SOURCES.md#december-23-2026-audit)
+
 The report uses horizontal CSS bars with visible labels and USD values. The attribution chart presents the engine's marginal changes in order: model switching, routing, caching and batching. Negative contributions extend left of zero. Conditional routing and capacity scenarios sit in a separate section. Workload recommendations identify the models and task quality tiers, with expandable standard uncached alternatives, assumptions and evidence. Pricing notes give the verification date and official pricing links for models in the report. Native disclosures support keyboard operation, with visible focus indicators and text for each chart value.
 
 The report uses the engine's CTA classification. Savings below $50 show price-drop alert information, savings from $50 through $1,000 link to the recommendations, and savings above $1,000 show how to prepare for a Meterline consultation. Incomplete reports guide users back to the editor. The `Results` component consumes the existing calculation, display names and edit callback. Prompt 11 can supply actions through `ReportActions` when lead capture or delivery is available. Keep persistence, public identity and email delivery at that integration boundary. Before sharing a report publicly, use a public payload with safe workload labels and keep contact information in the lead record.

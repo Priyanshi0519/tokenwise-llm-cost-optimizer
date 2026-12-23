@@ -37,6 +37,14 @@ function block(markup: string, id: string, endTag: string) {
 }
 
 describe("calculator dashboard rendering", () => {
+  it("shows the evidence basis and an explicit Frontier gap without lowering the requirement", () => {
+    const markup = dashboard(patch(example(), { taskType: "summarisation" }));
+    expect(markup).toContain("Quality tiers are evidence-based engineering assessments");
+    expect(markup).toContain("No qualifying Frontier model is available for this task");
+    expect(markup).toContain("Model in the retained baseline");
+    expect(markup).toContain("Quality evidence");
+  });
+
   it("leads with the annual savings for the $900 example and shows every operational metric", () => {
     const markup = dashboard(example());
     const summary = block(markup, "portfolio-summary", "</section>");

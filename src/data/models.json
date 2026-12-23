@@ -1056,8 +1056,8 @@
       "displayName": "Claude Sonnet 5.5",
       "modelId": "claude-sonnet-5-5",
       "category": "mid-tier",
-      "categoryRationale": "Balanced Claude line; everyday work and coding.",
-      "availability": "current",
+      "categoryRationale": "Active legacy Sonnet for existing workloads. Anthropic now recommends Sonnet 5.6.",
+      "availability": "active_legacy",
       "standardPricingAvailable": true,
       "contextWindowTokens": 1000000,
       "maxOutputTokens": 128000,
@@ -1199,10 +1199,10 @@
       "cachingSourceUrl": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
       "batchSourceUrl": "https://platform.claude.com/docs/en/build-with-claude/batch-processing",
       "additionalSourceUrls": [
-        "https://platform.claude.com/docs/en/models/overview"
+        "https://platform.claude.com/docs/en/models/sonnet-5-5/overview"
       ],
       "verifiedAt": "2026-12-21",
-      "notes": "Opus 5.5 is also current. Fable selected above Opus as highest-capability general model, Sonnet as balance; Mythos restricted, omitted. No future prices applied.",
+      "notes": "Active legacy as verified on 2026-12-23. Retains its published rates and existing quality evidence.",
       "pricingEffectiveDates": [
         {
           "date": "2026-10-07",
@@ -1503,13 +1503,13 @@
       "availability": "current",
       "standardPricingAvailable": true,
       "contextWindowTokens": 1048576,
-      "maxOutputTokens": 1048576,
+      "maxOutputTokens": 65536,
       "minimumCacheablePrefixTokens": 4096,
       "specificationNotes": "Unified 1,048,576 across input/output; synchronous default maximum output 65,536; long decode can use remaining unified context up to 1,048,576. Output pricing includes thinking.",
       "features": {
         "caching": {
           "status": "supported",
-          "conditions": "Implicit only, 4096-token prefix minimum, 95% cache discount; RAM retention up to 24 hours best-effort, durable eviction storage up to 12 hours; no storage fee or current write surcharge."
+          "conditions": "Implicit only, 4096-token prefix minimum and 95% read discount. The trailing 2050 tokens are recomputed, and short follow-ups can also reprocess the previous turn's tail. Best-effort RAM retention up to 24 hours and durable storage up to 12 hours; no storage or write fees in the snapshot."
         },
         "cacheWrite": {
           "status": "not_applicable",
@@ -1604,7 +1604,8 @@
       "contextAndTimeConditions": {
         "contextThresholdTokens": null,
         "timeDependent": false,
-        "defaultMaxOutputTokens": 65536,
+        "longDecodeMaxOutputTokens": 1048576,
+        "implicitCacheRecomputeTokens": 2050,
         "contextType": "unified",
         "explicitCacheStorageUsdPerMillionTokenHour": null
       },
@@ -1655,13 +1656,13 @@
       "availability": "current",
       "standardPricingAvailable": true,
       "contextWindowTokens": 1048576,
-      "maxOutputTokens": 1048576,
+      "maxOutputTokens": 65536,
       "minimumCacheablePrefixTokens": 4096,
       "specificationNotes": "Unified 1,048,576 across input/output; synchronous default maximum output 65,536; long decode can use remaining unified context up to 1,048,576. Output pricing includes thinking.",
       "features": {
         "caching": {
           "status": "supported",
-          "conditions": "Implicit only, 4096-token prefix minimum, 95% cache discount; RAM retention up to 24 hours best-effort, durable eviction storage up to 12 hours; no storage fee or current write surcharge."
+          "conditions": "Implicit only, 4096-token prefix minimum and 95% read discount. The trailing 2050 tokens are recomputed, and short follow-ups can also reprocess the previous turn's tail. Best-effort RAM retention up to 24 hours and durable storage up to 12 hours; no storage or write fees in the snapshot."
         },
         "cacheWrite": {
           "status": "not_applicable",
@@ -1756,7 +1757,8 @@
       "contextAndTimeConditions": {
         "contextThresholdTokens": null,
         "timeDependent": false,
-        "defaultMaxOutputTokens": 65536,
+        "longDecodeMaxOutputTokens": 1048576,
+        "implicitCacheRecomputeTokens": 2050,
         "contextType": "unified",
         "explicitCacheStorageUsdPerMillionTokenHour": null
       },

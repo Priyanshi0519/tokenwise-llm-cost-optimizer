@@ -109,6 +109,7 @@ function mapAssumptions(line: WorkloadDraft, errors: FieldErrors, controls: Retu
   }
   const parsed = assumptionsSchema.safeParse({
     cacheHitRate: rate("cacheHitRate"),
+    geminiCachePattern: line.geminiCachePattern || undefined,
     cacheWriteRate: rate("cacheWriteRate"),
     cacheWriteTtlMinutes,
     cacheStorage: stores && storedTokens !== undefined && billableHours !== undefined ? { storedTokens, billableHours } : undefined,

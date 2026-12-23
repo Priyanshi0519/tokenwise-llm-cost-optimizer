@@ -42,9 +42,19 @@ function projectCache(ctx: Context, model: Model): Cache | Blocker {
   if (prefix < minimum) return blocked(`The prefix falls below the ${minimum}-token minimum.`);
   // The Mistral snapshot specifies whole blocks of the recorded minimum size.
   const reusable = model.providerId === "mistral" ? Math.floor(prefix / minimum) * minimum : prefix;
+  const window = model.contextAndTimeConditions.implicitCacheRecomputeTokens;
+  let readable = reusable;
+  if (window !== undefined) {
+    const freshInput = ctx.input.inputTokensPerRequest - reusable;
+    // Short follow-ups reprocess the prior turn's tail as well as fresh input.
+    // Independent requests only need to leave the current trailing window unread.
+    readable = a.geminiCachePattern !== "independent" && freshInput < window
+      ? Math.max(0, reusable - window)
+      : Math.min(reusable, Math.max(0, ctx.input.inputTokensPerRequest - window));
+  }
   if (cacheWrite.status === "unknown") return blocked("Cache write pricing is unknown.", true);
   if (a.cacheHitRate === undefined) return blocked("Supply a cache hit rate for matching prefixes.", true);
-  const readTokensPerRequest = Math.floor(reusable * a.cacheHitRate);
+  const readTokensPerRequest = Math.floor(readable * a.cacheHitRate);
   if (!readTokensPerRequest) return blocked("No expected cache reads after rounding.");
   const cache: Cache = { readTokensPerRequest, storage: a.cacheStorage };
   if (a.cacheStorage && a.cacheStorage.storedTokens < reusable) return blocked("Storage must cover the reusable prefix.", true);

@@ -17,6 +17,28 @@ const preview = { ...sol, modelKey: "groq:qwen/qwen3.8-27b" } satisfies Workload
 const groq = { ...sol, modelKey: "groq:openai/gpt-oss-120b" } satisfies Workload;
 const kimi = { ...sol, modelKey: "together:moonshotai/Kimi-K3.1-Pro" } satisfies Workload;
 
+describe("Gemini 4 audited limits and measured usage", () => {
+  it.each(["google:gemini-4-carbon", "google:gemini-4-neon"] as const)(
+    "enforces the default output and unified context limits for %s", (modelKey) => {
+      const workload = { ...sol, modelKey, inputTokensPerRequest: 983_040, outputTokensPerRequest: 65_536 };
+      expect(calculateBaselineCost(workload).kind).toBe("success");
+      expect(calculateBaselineCost({ ...workload, outputTokensPerRequest: 65_537, inputTokensPerRequest: 2000 }))
+        .toMatchObject({ kind: "invalid_input", issues: [{ path: ["outputTokensPerRequest"], message: expect.stringContaining("Long decode") }] });
+      expect(calculateBaselineCost({ ...workload, inputTokensPerRequest: 983_041 }).kind).toBe("invalid_input");
+    },
+  );
+
+  it("prices the provider-reported cached token count directly", () => {
+    const cost = success(calculateBaselineCost({ ...sol, modelKey: "google:gemini-4-neon", monthlyRequests: 1_000,
+      inputTokensPerRequest: 10_000, cache: { readTokensPerRequest: 9000 } }));
+    expect(cost).toMatchObject({
+      monthlyCacheReadTokens: 9_000_000, monthlyOrdinaryInputTokens: 1_000_000, monthlyInputTokens: 10_000_000,
+      inputCost: 3, cacheWriteCost: 0,
+    });
+    expect(cost.cacheReadCost).toBeCloseTo(1.35);
+  });
+});
+
 function success(result: BaselineCostResult) {
   expect(result.kind).toBe("success");
   if (result.kind !== "success") throw new Error(JSON.stringify(result));

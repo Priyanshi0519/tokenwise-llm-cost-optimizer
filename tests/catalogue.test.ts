@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { pricingFreshness } from "../src/catalogue/freshness";
 import {
   getEligibleModels, getModelAvailability, getModelByKey, getModelEligibility, getModelsByProvider,
   getPricingBands, listModels, listProviders, resolvePricingBand,
@@ -16,6 +17,26 @@ const deepseek = "deepseek:deepseek-v4-pro";
 const openai = "openai:gpt-6.3-astra";
 
 describe("model catalogue", () => {
+  it("retains the exact active legacy Sonnet identifier and its quality profile", () => {
+    const legacy = "anthropic:claude-sonnet-5-5";
+    expect(getModelAvailability(legacy)).toBe("active_legacy");
+    expect(getModelEligibility(legacy).eligible).toBe(true);
+    expect(Object.keys(getModelQualityProfile(legacy)?.tasks ?? {})).toHaveLength(6);
+    expect(getModelByKey("anthropic:claude-sonnet-5-6")).toBeUndefined();
+  });
+
+  it("flags dated estimates and the known Gemini change at the correct boundaries", () => {
+    const models = getModelsByProvider("google");
+    expect(pricingFreshness("2026-12-21", models, "2027-01-11")).toMatchObject({
+      olderThan90Days: false, cacheWriteChanges: [{ date: "2027-01-12", effective: false }],
+    });
+    expect(pricingFreshness("2026-12-21", models, "2027-01-12").cacheWriteChanges)
+      .toEqual([{ date: "2027-01-12", effective: true, sourceUrl: "https://aistudio.google.com/docs/caching" }]);
+    expect(pricingFreshness("2026-12-21", models, "2027-03-20").olderThan90Days).toBe(false);
+    expect(pricingFreshness("2026-12-21", models, "2027-03-21").olderThan90Days).toBe(true);
+    expect(pricingFreshness("2026-12-21", getModelsByProvider("openai"), "2027-01-12").cacheWriteChanges).toEqual([]);
+  });
+
   it("looks up providers and derives current public model counts", () => {
     const providers = listProviders();
     expect(providers.map(provider => provider.providerId))

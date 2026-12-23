@@ -13,6 +13,7 @@ const providers = listProviders();
 const qualityOptions = Object.entries(qualities).map(([key, value]) => [key, value.label] as const);
 const taskOptions = taskTypes.map(key => [key, tasks[key]] as const);
 const yesNo = [["", "Unknown"], ["yes", "Yes"], ["no", "No"]] as const;
+const modelStatus = { current: "Current", production: "Production", active_legacy: "Active legacy", preview: "Preview", enterprise_contact_sales: "Enterprise" } as const;
 const ttlOptions = (values: readonly number[]) => [["", "Select a TTL"], ...values.map(value => [String(value), `${value} min`] as const)] as const;
 
 function bandLabel(condition: ReadonlyData<PricingCondition>) {
@@ -27,19 +28,23 @@ function ModelInfo({ model }: { model: NonNullable<ReturnType<typeof workloadCon
   const bands = activeBands(model);
   const peak = bands.find(band => band.condition.kind === "time_window" && band.condition.match === "peak")?.condition;
   const cap = model.contextAndTimeConditions.contextType === "separate_input_output_limits" ? "Input limit" : "Context window";
+  const longDecode = model.contextAndTimeConditions.longDecodeMaxOutputTokens;
   return (
     <div className="calc-model">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-bold wrap-anywhere">{model.displayName}</span>
         <span className={model.availability === "preview" ? "calc-chip calc-chip-warning" : "calc-chip"}>
-          {model.availability === "preview" ? "Preview" : model.availability === "production" ? "Production" : "Current"}
+          {modelStatus[model.availability]}
         </span>
         <span className="text-slate-600 capitalize">{model.category}</span>
       </div>
       <p className="mt-1.5 text-xs text-slate-600">
         {cap} {model.contextWindowTokens === null ? "unverified" : count(model.contextWindowTokens)}
-        {" · "}Max output {model.maxOutputTokens === null ? "unverified" : count(model.maxOutputTokens)}
+        {" · "}{longDecode ? "Default synchronous max output" : "Max output"} {model.maxOutputTokens === null ? "unverified" : count(model.maxOutputTokens)}
       </p>
+      {longDecode && <p className="mt-1.5 text-xs text-slate-600">
+        Long decode can use remaining context up to {count(longDecode)} output tokens and is outside calculator estimates.
+      </p>}
       <div className="mt-3 space-y-2.5 border-t border-line pt-2.5">
         <p className="text-xs font-semibold text-slate-600">Standard rates · USD / {count(snapshot.pricing.tokensPerRateUnit)} tokens</p>
         {bands.map(band => (
@@ -75,6 +80,9 @@ function Advanced({ line, prefs, fields, extracted }: {
           <p className="mb-3 text-sm text-slate-600">Set a hit rate to estimate new cache savings. A repeatable prefix alone leaves the opportunity conditional.</p>
           <div className="calc-fields">
             {fields.text("cacheHitRate", "Expected cache hit rate (%)", { mode: "decimal", placeholder: "Optional", help: "Share of requests expected to reuse the matching prefix." })}
+            {controls.geminiCachePattern && fields.select("geminiCachePattern", "Gemini 4 cache traffic", [
+              ["", "Unknown (conservative)"], ["follow_up", "Conversation or agent follow-ups"], ["independent", "Independent requests with a shared prefix"],
+            ], { help: "Gemini 4 recomputes a trailing 2,050-token window. Short follow-ups can also reprocess the previous turn’s tail. Split mixed traffic if you can measure it separately." })}
             {controls.projectedWrites && <>
               {fields.text("cacheWriteRate", "Cache writes (% of requests)", { mode: "decimal", placeholder: "Optional", help: "Separately billed writes require their own share and a documented TTL. Hits and writes must be disjoint." })}
               {fields.select("cacheWriteTtl", "Projected cache-write TTL", ttlOptions(controls.projectedTtls), { help: "Applicable TTL depends on the model and service mode." })}
@@ -116,7 +124,7 @@ function Advanced({ line, prefs, fields, extracted }: {
         {controls.model && <div className="calc-fields">
           {(controls.batch || extracted) && fields.select("current.processingMode", "Current request processing", controls.batch
             ? [["standard", "Standard"], ["batch", "Batch"]] : [["standard", "Standard"]])}
-          {controls.reads && fields.text("current.readTokens", "Current cache read tokens per request", { mode: "numeric", placeholder: "Optional", help: "Average realised reads, included in average input tokens." })}
+          {controls.reads && fields.text("current.readTokens", "Current cache read tokens per request", { mode: "numeric", placeholder: "Optional", help: "Enter the average cached reads recorded by the provider, included in average input tokens." })}
           {controls.writes && <>
             {fields.text("current.writeTokens", "Current cache write tokens per request", { mode: "numeric", placeholder: "Optional", help: "Average separately billed writes, included in average input tokens." })}
             {fields.select("current.writeTtl", "Current cache-write TTL", ttlOptions(controls.currentTtls))}
@@ -187,7 +195,7 @@ export function WorkloadCard({ evaluation, index, prefs, provenance, showErrors,
             required: true,
             onSelect: value => onChange(selectProvider(line, providerIdSchema.safeParse(value).data ?? ""), "providerId"),
           })}
-          {fields.select("modelKey", "Current model", [["", "Select model"], ...models.map(m => [m.key, `${m.displayName}${m.availability === "preview" ? " (Preview)" : ""}`] as const)], {
+          {fields.select("modelKey", "Current model", [["", "Select model"], ...models.map(m => [m.key, `${m.displayName}${m.availability === "preview" || m.availability === "active_legacy" ? ` (${modelStatus[m.availability]})` : ""}`] as const)], {
             required: true, disabled: !line.providerId,
             help: availabilityHint || undefined,
             onSelect: value => onChange(selectModel(line, value), "modelKey"),

@@ -5,6 +5,7 @@ import { qualityRequirementSchema } from "../catalogue/quality";
 import { providerIdSchema, taskTypeSchema } from "../catalogue/schemas";
 import { snapshot } from "../catalogue/snapshot";
 import type { PortfolioWorkload } from "../optimisation";
+import { geminiCachePatternSchema } from "../optimisation/types";
 import {
   intakeFieldValue, intakeReviewSchema, monthlyRequestEstimate, optionalIntakeFields, reviewForWorkload, updateIntakeFields,
   type IntakeReview, type IntakeField, type WorkloadProvenance,
@@ -54,6 +55,7 @@ const legacyWorkloadSchema = z.strictObject({
 const workloadDraftSchema = legacyWorkloadSchema.extend({
   taskType: z.union([taskTypeSchema, z.literal("")]),
   qualityRequirement: z.union([qualityRequirementSchema, z.literal("")]),
+  geminiCachePattern: z.union([geminiCachePatternSchema, z.literal("")]).optional(),
 });
 const preferenceDraftSchema = z.strictObject({
   allowCrossProvider: z.boolean(),
@@ -265,6 +267,7 @@ export function workloadControls(line: WorkloadDraft, preferences: PreferenceDra
     currentTtls: model ? ttlOptions([model], mode) : [],
     currentStorage: (model && hasStorage(model, mode)) || !!(line.current.storedTokens || line.current.storageHours),
     projectedWrites: candidates.some(canWrite) || !!(line.cacheWriteRate || line.cacheWriteTtl),
+    geminiCachePattern: candidates.some(entry => entry.contextAndTimeConditions.implicitCacheRecomputeTokens !== undefined),
     projectedTtls: [...new Set([...ttlOptions(candidates, "standard"), ...ttlOptions(candidates, "batch")])].sort((a, b) => a - b),
     projectedStorage: candidates.some(entry => hasStorage(entry, "standard") || hasStorage(entry, "batch")) || !!(line.cacheStoredTokens || line.cacheStorageHours),
   };
@@ -295,6 +298,7 @@ export function draftFromWorkload(input: PortfolioWorkload, name: string): Workl
     scheduledAt: schedule?.scheduledAt.toISOString().replace(/(?::00\.000|\.000)Z$/, "").replace(/Z$/, "") ?? "",
     isChinesePublicHoliday: choice(schedule?.isChinesePublicHoliday),
     cacheHitRate: percent(a?.cacheHitRate), cacheWriteRate: percent(a?.cacheWriteRate),
+    geminiCachePattern: a?.geminiCachePattern,
     cacheWriteTtl: raw(a?.cacheWriteTtlMinutes), cacheStoredTokens: raw(a?.cacheStorage?.storedTokens),
     cacheStorageHours: raw(a?.cacheStorage?.billableHours), easyRequestPercent: raw(a?.easyRequestPercent),
     monthlyRoutingOverhead: raw(a?.monthlyRoutingOverhead), commitmentEligible: choice(a?.commitmentEligible),

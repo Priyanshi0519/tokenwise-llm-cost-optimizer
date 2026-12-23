@@ -46,6 +46,10 @@ export function candidates(ctx: Context) {
       reject(eligibility.reason);
       continue;
     }
+    if (model.availability === "active_legacy" && modelKey !== input.modelKey) {
+      reject("Active legacy model. Eligible for an existing workload on that model.");
+      continue;
+    }
     if (model.providerId !== baseline.providerId && !preferences.allowCrossProvider) {
       reject("Cross-provider migration requires opt-in.");
       continue;

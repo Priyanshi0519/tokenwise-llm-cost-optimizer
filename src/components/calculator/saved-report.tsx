@@ -69,6 +69,7 @@ export function SavedReportDashboard({ report }: { report: PublicReport }) {
       </div>
       <section className="result-workload-list" aria-labelledby="report-workloads-title">
         <h3 id="report-workloads-title">Workload recommendations</h3>
+        <p className="text-sm text-slate-700">Quality tiers are evidence-based engineering assessments. Accuracy on your workload must be verified.</p>
         {workloads.map((workload, index) => <SavedWorkload key={index} workload={workload} />)}
       </section>
       {conditional.length > 0 && <section className="result-surface result-panel" aria-labelledby="conditional-title">

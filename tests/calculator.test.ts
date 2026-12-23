@@ -21,6 +21,17 @@ function submission(form: CalculatorDraft) {
 }
 
 describe("calculator workload editing", () => {
+  it("preserves Gemini cache traffic through a draft and its engine submission", () => {
+    const form = patchLine(exampleDraft(), {
+      providerId: "google", modelKey: "google:gemini-4-neon", inputTokensPerRequest: "10000",
+      repeatedPrefixPercent: "96", cacheHitRate: "100", geminiCachePattern: "independent",
+    });
+    const restored = readDraft(serialiseDraft(form));
+    expect(restored?.workloads[0].geminiCachePattern).toBe("independent");
+    expect(submission(restored!).workloads[0].assumptions?.geminiCachePattern).toBe("independent");
+    expect(submission(patchLine(form, { geminiCachePattern: "" })).workloads[0].assumptions?.geminiCachePattern).toBeUndefined();
+  });
+
   it("starts with an editable workload and standard uncached usage", () => {
     const form = defaultDraft("initial");
     expect(form).toMatchObject({

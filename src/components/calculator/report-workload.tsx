@@ -1,7 +1,20 @@
 import { count, percentage, qualities, strategies, tasks, usd } from "@/calculator/labels";
 import { getModelByKey } from "@/catalogue/models";
-import type { OptimisedWorkload, WorkloadOptimisationResult } from "@/optimisation/types";
+import type { Evidence, OptimisedWorkload, WorkloadOptimisationResult } from "@/optimisation/types";
 import { Disclosure } from "./fields";
+
+function QualityDetails({ evidence, name }: { evidence: Evidence; name: string }) {
+  return <>
+    <p>{evidence.benchmarkOrDocumentation}. {evidence.evidence}</p>
+    <p>{evidence.placementReason}</p>
+    <p>{evidence.limitations}</p>
+    <ul className="flex flex-wrap gap-x-4">
+      {evidence.sourceUrls.map((url, index) => <li key={url}>
+        <a className="result-source" href={url}>Quality evidence{evidence.sourceUrls.length > 1 && ` ${index + 1}`}<span className="sr-only"> for {name}</span></a>
+      </li>)}
+    </ul>
+  </>;
+}
 
 function Alternatives({ line }: { line: OptimisedWorkload }) {
   const { selectedPlan: plan } = line;
@@ -21,13 +34,9 @@ function Alternatives({ line }: { line: OptimisedWorkload }) {
             </div>
             <p className="font-bold text-ink tabular-nums">{usd(model.standardMonthlyCost)} <span className="font-normal">/ month</span></p>
             <div className="result-alternative-evidence">
-              <p>{model.quality.placementReason}</p>
-              {[...new Set([...model.limitations, ...model.assumptions])].map(note => <p key={note}>{note}</p>)}
-              <ul className="flex flex-wrap gap-x-4">
-                {model.quality.sourceUrls.map((url, index) => <li key={url}>
-                  <a className="result-source" href={url}>Quality evidence{model.quality.sourceUrls.length > 1 && ` ${index + 1}`}<span className="sr-only"> for {model.modelName}</span></a>
-                </li>)}
-              </ul>
+              <QualityDetails evidence={model.quality} name={model.modelName} />
+              {[...new Set([...model.limitations, ...model.assumptions])].filter(note => note !== model.quality.limitations)
+                .map(note => <p key={note}>{note}</p>)}
             </div>
           </li>;
         })}
@@ -62,7 +71,8 @@ export function WorkloadRecommendation({ line, name }: { line: OptimisedWorkload
         <div><dt>Monthly savings</dt><dd>{usd(line.monthlySavings)}{line.savingsPercentage !== null && <span> · {percentage(line.savingsPercentage)}</span>}</dd></div>
       </dl>
       <dl className="result-models">
-        <div><dt>Current model</dt><dd>{baseline.providerName} · {baseline.modelDisplayName}</dd>
+        <div><dt>Current model</dt><dd>{baseline.providerName} · {baseline.modelDisplayName}
+          {getModelByKey(baseline.modelKey)?.availability === "active_legacy" && " · Active legacy"}</dd>
           <dd className="result-model-tier">{line.qualityEvidence[baseline.modelKey]?.tier ?? "Unverified"} tier</dd></div>
         <div><dt>{plan.routing ? "Recommended routing models" : plan.strategies.length ? "Recommended model" : "Model in the retained baseline"}</dt>
           {options.map(([role, cost]) => <dd key={role}>
@@ -95,9 +105,11 @@ export function WorkloadRecommendation({ line, name }: { line: OptimisedWorkload
           {assumptions.map(note => <li key={note}>{note}</li>)}
         </ul>
         <ul className="space-y-2 text-sm text-slate-700">
-          {[...new Map(options.map(([, cost]) => [cost.modelKey, cost])).values()].map(cost => {
+          {[...new Map([baseline, ...options.map(([, cost]) => cost)].map(cost => [cost.modelKey, cost])).values()].map(cost => {
             const evidence = line.qualityEvidence[cost.modelKey];
-            return evidence && <li key={cost.modelKey}><strong>{cost.modelDisplayName}</strong><p>{evidence.placementReason} {evidence.limitations}</p></li>;
+            return <li key={cost.modelKey}><strong>{cost.modelDisplayName}</strong>
+              {evidence ? <QualityDetails evidence={evidence} name={cost.modelDisplayName} /> : <p>Task-specific quality evidence is unavailable.</p>}
+            </li>;
           })}
         </ul>
       </Disclosure>

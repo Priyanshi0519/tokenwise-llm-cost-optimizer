@@ -27,8 +27,11 @@ export const preferencesSchema = pricingOptionsSchema.extend({
   requiredCapabilities: z.array(z.enum(["caching", "cacheWrite", "batch", "cacheAndBatch"])).optional(),
 });
 
+export const geminiCachePatternSchema = z.enum(["follow_up", "independent"]);
+
 export const assumptionsSchema = z.strictObject({
   cacheHitRate: fraction.optional(),
+  geminiCachePattern: geminiCachePatternSchema.optional(),
   cacheWriteRate: fraction.optional(),
   cacheWriteTtlMinutes: cacheWriteTtlSchema.optional(),
   cacheStorage: z.strictObject({
