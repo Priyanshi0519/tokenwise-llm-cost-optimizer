@@ -226,7 +226,7 @@ describe("lead capture rendering", () => {
   it.each([
     ["report", "Save my report"],
     ["price_alert", "Tell me when prices drop for my stack"],
-    ["consultation", "Request a Meterline call"],
+    ["consultation", "Register interest in a Meterline call"],
   ] as const)("renders labelled controls and acknowledgement for %s", (intent, label) => {
     if (calculation.result.kind !== "success") throw new Error();
     const markup = renderToStaticMarkup(createElement(LeadForm, { intent, submission, result: calculation.result }));
@@ -252,7 +252,7 @@ describe("lead capture rendering", () => {
     }));
     expect(markup.indexOf('id="portfolio-summary"')).toBeLessThan(markup.indexOf('href="#report-action"'));
     expect(markup.indexOf('id="report-action"')).toBeLessThan(markup.indexOf('id="lead-email"'));
-    expect(markup).toContain("Meterline is fictional. This demo records call interest only.");
+    expect(markup).toContain("Meterline is fictional. Use this demo form to register your interest in a call.");
   });
 
   it("does not render a lead action for an incomplete report", () => {

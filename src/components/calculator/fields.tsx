@@ -6,6 +6,10 @@ import { intakeOriginLabel, optionalIntakeFields, type IntakeField, type Workloa
 
 export const fieldId = (line: WorkloadDraft, field: Field) => `workload-${line.id}-${field}`;
 
+export function ProvenanceBadge({ label, highlight, id }: { label: string; highlight?: boolean; id?: string }) {
+  return <span id={id} className={highlight ? "calc-chip calc-chip-warning" : "calc-chip calc-chip-neutral"}>{label}</span>;
+}
+
 export function Fields({ line, errors, onChange, provenance }: {
   line: WorkloadDraft;
   errors?: FieldErrors;
@@ -45,7 +49,7 @@ export function Fields({ line, errors, onChange, provenance }: {
       const rawValue = value(field);
       const sliderValue = decimalInputPattern.test(rawValue.trim()) && Number(rawValue) <= 100 ? Number(rawValue) : 0;
       return (
-        <FieldFrame label={label} {...description}>
+        <FieldFrame label={label} required={options.required} {...description}>
           <input className="calc-control" {...attributes} type={options.type ?? "text"}
             inputMode={options.mode} step={options.type ? "any" : undefined} value={rawValue}
             required={options.required} placeholder={options.placeholder}
@@ -63,7 +67,7 @@ export function Fields({ line, errors, onChange, provenance }: {
       const selected = value(field);
       const unknown = selected && !options.some(([key]) => key === selected);
       return (
-        <FieldFrame label={label} {...description}>
+        <FieldFrame label={label} required={settings.required} {...description}>
           <div className="relative">
             <select className="calc-control calc-select" {...attributes} value={selected}
               required={settings.required} disabled={settings.disabled}
@@ -79,14 +83,14 @@ export function Fields({ line, errors, onChange, provenance }: {
   };
 }
 
-function FieldFrame({ id, label, help, error, sourceLabel, highlight, children }: {
-  id: string; label: string; help?: string; error?: string; sourceLabel?: string; highlight?: boolean; children: ReactNode;
+function FieldFrame({ id, label, required, help, error, sourceLabel, highlight, children }: {
+  id: string; label: string; required?: boolean; help?: string; error?: string; sourceLabel?: string; highlight?: boolean; children: ReactNode;
 }) {
   return (
     <div className="min-w-0">
-      <div className="calc-label flex flex-wrap items-center gap-x-2 gap-y-1">
-        <label htmlFor={id}>{label}</label>
-        {sourceLabel && <span id={`${id}-source`} className={highlight ? "calc-chip calc-chip-warning" : "text-xs text-slate-600"}>{sourceLabel}</span>}
+      <div className="calc-label-row">
+        <label htmlFor={id}>{label}{required && <span aria-hidden="true"> *</span>}</label>
+        {sourceLabel && <ProvenanceBadge id={`${id}-source`} label={sourceLabel} highlight={highlight} />}
       </div>
       {children}
       {help && <p className="calc-help" id={`${id}-help`}>{help}</p>}

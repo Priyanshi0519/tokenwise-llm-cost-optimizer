@@ -30,7 +30,7 @@ export function usd(value: number) {
   if (!Number.isFinite(value)) return "Unavailable";
   if (value > 0 && value < 0.01) return "<$0.01";
   if (value < 0 && value > -0.01) return "−<$0.01";
-  return money.format(value);
+  return money.format(value === 0 ? 0 : value);
 }
 
 export const price = (value: number | null) => value === null || !Number.isFinite(value) ? "Unverified" : rate.format(value);

@@ -107,6 +107,7 @@ are disabled. See the [CI verification steps](TESTS.md#github-actions).
 
 ```bash
 npm run lint
+npx next typegen
 npm run typecheck
 npm test
 npm run build
@@ -144,7 +145,7 @@ Email is requested after results, when the user chooses to submit the lead form.
 projected monthly operational savings, including zero, users can select **Tell me when prices drop
 for my stack** and separately opt into future notifications. The signup is saved. Notification
 delivery is unavailable. From $50 through $1,000 inclusive, users get the standard report action.
-Above $1,000, **Request a Meterline call** records consultation interest. Meterline is fictional
+Above $1,000, **Register interest in a Meterline call** records consultation interest. Meterline is fictional
 and the demo only records interest. Incomplete reports guide users back to the editor.
 
 The production dashboard was checked in headless Chrome at 360, 390, 768, 1024 and 1440 CSS px. See [dashboard verification](TESTS.md#prompt-10-dashboard-coverage) for the checks and remaining coverage.
@@ -153,8 +154,9 @@ The production dashboard was checked in headless Chrome at 360, 390, 768, 1024 a
 
 The **AI-assisted** tab offers manual entry even when extraction is disabled. The server checks client identity and distributed limits in Upstash Redis before calling Groq. Missing configuration, Redis failures and ambiguous admission results block dispatch. See [security architecture and recovery](ARCHITECTURE.md) and [offline and opt-in tests](TESTS.md).
 
-Live extraction remains disabled after a Groq HTTP 400. Successful extraction is covered by
-mocked provider tests. Production deployment has yet to occur. [Verification record](TESTS.md#verification-record)
+Groq JSON Object Mode handles JSON syntax. TokenWise validates the structure, field values and quoted
+evidence on the server before offering an editable draft for human review. A December 24, 2026 controlled
+live request verified the updated prompt and browser review flow. [Live verification record](TESTS.md#december-24-2026-live-groq-verification)
 
 **Keep `AI_INTAKE_ENABLED=false` until you explicitly enable it after verification.** Keep Groq and Upstash on unbilled Free plans for $0 actual expenditure. The old guard applied the 131,072-token model ceiling to the 8,000 TPM quota, blocking every extraction. Prompt 09D uses an estimate from each serialized request for operational admission and independently reserves $0.022672 against the hard $5 daily list-price-equivalent ceiling. Actual usage may exceed the estimate. Groq enforces its own account limits. [Groq free-plan limits](https://console.groq.com/docs/rate-limits)
 

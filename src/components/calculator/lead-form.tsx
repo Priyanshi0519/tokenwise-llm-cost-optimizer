@@ -13,7 +13,7 @@ import { SavedReportActions } from "./saved-report-actions";
 const copy = {
   report: ["Save my report", "", "save your estimate"],
   price_alert: ["Tell me when prices drop for my stack", "Your signup for future price-drop notifications was saved. Notification delivery is currently unavailable.", "record your opt-in for future price-drop notifications"],
-  consultation: ["Request a Meterline call", "Your interest in a Meterline call was saved for this demo. Meterline is fictional.", "record your interest in a Meterline call"],
+  consultation: ["Register interest in a Meterline call", "Your interest in a Meterline call was saved for this demo. Meterline is fictional.", "record your interest in a Meterline call"],
 } as const;
 
 const failureMessages: Record<string, string> = {
@@ -116,7 +116,7 @@ export function LeadForm({ result, submission, intent }: {
           <fieldset disabled={pending} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               {([
-                ["email", "Email", "email", "email", 254],
+                ["email", "Email (required)", "email", "email", 254],
                 ["company", "Company (optional)", "text", "organization", 120],
                 ["role", "Role (optional)", "text", "organization-title", 100],
               ] as const).map(([name, label, type, autocomplete, maxLength]) => <div className="min-w-0" key={name}>
@@ -134,21 +134,22 @@ export function LeadForm({ result, submission, intent }: {
               </div>
             </div>
             {intent === "price_alert" && <div>
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand-dark" {...field("alertConsent")} required />
-                I opt in to future price-drop notifications for my stack.
+              <label className="calc-check">
+                <input type="checkbox" {...field("alertConsent")} required />
+                I opt in to future price-drop notifications for my stack. (Required)
               </label>
               {fieldError("alertConsent")}
             </div>}
             <div>
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand-dark" {...field("acknowledged")} required />
-                I understand what is saved and agree to store a shareable report.
+              <label className="calc-check">
+                <input type="checkbox" {...field("acknowledged")} required />
+                I agree to save a report that anyone with the link can view. (Required)
               </label>
               {fieldError("acknowledged")}
             </div>
             <button className="action action-primary" type="submit">{pending ? "Saving…" : button}</button>
           </fieldset>
+          {Object.keys(fields).length > 0 && <p className="sr-only" role="alert">Check the highlighted report fields before saving.</p>}
           {error && <p className="calc-error" role="alert">{error}</p>}
           <p className="sr-only" role="status">{pending ? "Saving your submission." : ""}</p>
         </form>}

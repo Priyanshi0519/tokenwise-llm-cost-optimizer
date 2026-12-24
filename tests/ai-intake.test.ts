@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { normaliseExtraction } from "../src/ai-intake/normalisation";
@@ -9,7 +11,9 @@ import {
   saveBrowserDraft, selectModel, serialiseDraft,
 } from "../src/calculator/draft";
 import { confirmIntake } from "../src/calculator/provenance";
-import { validateDraft } from "../src/calculator/validation";
+import { spendingStatus, validateDraft } from "../src/calculator/validation";
+import { WorkloadCard } from "../src/components/calculator/workload-card";
+import { Review, SpendingPanel } from "../src/components/calculator/workload-review";
 import { description, inferred, missing, provided, workload } from "./fixtures/ai-intake";
 
 describe("structured extraction", () => {
@@ -120,6 +124,39 @@ function mapped(patch: Partial<ExtractedWorkload> = {}, source = description) {
 }
 
 describe("editable draft and human review", () => {
+  it("distinguishes incomplete extraction, pending confirmation, and pricing readiness in the preview", () => {
+    const draft = { ...defaultDraft(), ...mapped() };
+    const pending = validateDraft(draft);
+    const markup = renderToStaticMarkup(createElement(SpendingPanel, { evaluation: pending, intake: draft.intake, working: false }));
+    expect(markup).toContain("Awaiting human confirmation");
+    expect(markup).not.toContain("USD per month");
+    expect(pending.submission).toBeNull();
+
+    const incomplete = validateDraft({ ...defaultDraft(), ...mapped({ requests: missing }) });
+    expect(spendingStatus(incomplete, false)).toBe("Check missing or invalid inputs");
+    const reviewed = validateDraft({ ...draft, intake: confirmIntake(draft.intake) });
+    expect(spendingStatus(reviewed, false)).toBe("Ready to calculate");
+    expect(spendingStatus(reviewed, true)).toBe("Calculating savings…");
+    expect(reviewed.submission).not.toBeNull();
+  });
+
+  it("keeps provenance separate from form labels and exposes supplied and inferred values in review", () => {
+    const draft = { ...defaultDraft(), ...mapped({ taskType: inferred("chat", "customer chat"), batchEligiblePercent: missing }) };
+    const evaluation = validateDraft(draft);
+    const [entry] = evaluation.lines;
+    const id = `workload-${entry.line.id}-providerId`;
+    const markup = renderToStaticMarkup(createElement(WorkloadCard, {
+      evaluation: entry, index: 0, prefs: draft.preferences, provenance: draft.intake[entry.line.id], showErrors: false,
+      onChange: vi.fn(), onRemove: vi.fn(), onDuplicate: vi.fn(), canAdd: true, canRemove: false,
+    }));
+    expect(markup).toContain(`<div class="calc-label-row"><label for="${id}">Provider<span aria-hidden="true"> *</span></label><span id="${id}-source"`);
+    expect(markup).toContain(`aria-describedby="${id}-source"`);
+    const review = renderToStaticMarkup(createElement(Review, { lines: evaluation.lines, preferences: draft.preferences, intake: draft.intake }));
+    expect(review).toContain("Supplied workload values");
+    expect(review).toContain("AI inferred");
+    expect(review).toContain("Suggested default");
+  });
+
   it("maps complete data into the existing form and gates pricing and submission until review", () => {
     const draft = { ...defaultDraft(), ...mapped() };
     expect(draft.workloads[0]).toMatchObject({ modelKey: "openai:gpt-6.2-sol", name: "Support desk", monthlyRequests: "100000",

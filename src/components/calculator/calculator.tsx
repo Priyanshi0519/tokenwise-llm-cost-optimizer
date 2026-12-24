@@ -261,7 +261,8 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
         submission={evaluated.submission} intent={intentByClassification[leadClassification]} />,
     } : undefined;
   const reviewButton = <button type="submit" form="workload-entry" className="action action-primary">Review workloads<ArrowRight size={17} aria-hidden="true" /></button>;
-  const calculationButton = <button type="button" className="action action-primary" onClick={calculate} disabled={working || !evaluated.submission}>
+  const calculationButton = <button type="button" className="action action-primary" onClick={calculate} disabled={working || !evaluated.submission}
+    aria-describedby={step === "review" ? "spending-status" : undefined}>
     {working ? "Calculating…" : step === "results" ? "Recalculate" : "Calculate savings"}
     {!working && <ArrowRight size={17} aria-hidden="true" />}
   </button>;
@@ -274,7 +275,7 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
           onClick={() => setMode("ai")}><Sparkles size={16} aria-hidden="true" /> AI-assisted{!aiAvailable && <small>Unavailable</small>}</button>
       </div>}
       <WorkflowNav step={step} />
-      <p role="status" aria-live="polite" className="sr-only">{working ? "Calculating portfolio savings." : announcement}</p>
+      <p role="status" className="sr-only">{step === "results" && working ? "Calculating portfolio savings." : announcement}</p>
       {notice && <p className="calc-note mb-4" role="status">{notice}</p>}
       {form.example && <p className="calc-example mb-4"><FlaskConical className="shrink-0" size={16} aria-hidden="true" /> Started with example data. Estimates use your current inputs.</p>}
       {runtimeError && <p className="calc-error calc-note mb-4" role="alert">{runtimeError}</p>}
@@ -285,7 +286,7 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
             <div className="calc-section-head">
               <div className="min-w-0">
                 <h2 tabIndex={-1} ref={stepTitle}>Your workloads</h2>
-                <p>Describe one model and usage pattern per workload.</p>
+                <p>Describe one model and usage pattern per workload. Fields marked * are required.</p>
               </div>
               <button type="button" className="action action-secondary" onClick={() => confirm("example")}><FlaskConical size={16} aria-hidden="true" />Load example</button>
             </div>
@@ -309,7 +310,7 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
               <div className="hidden lg:block">{reviewButton}</div>
             </div>
           </form>
-          <SpendingPanel lines={evaluated.lines} intake={form.intake}>{reviewButton}</SpendingPanel>
+          <SpendingPanel evaluation={evaluated} intake={form.intake} working={working}>{reviewButton}</SpendingPanel>
         </div>
       )}
       {step === "review" && (
@@ -324,8 +325,8 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
             </div>
             <Review lines={evaluated.lines} preferences={form.preferences} intake={form.intake} />
             {form.intake && <div className="calc-card calc-card-body">
-              <label className="flex cursor-pointer items-start gap-2.5 text-sm font-semibold">
-                <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand-dark" checked={!evaluated.needsConfirmation}
+              <label className="calc-check font-semibold">
+                <input type="checkbox" checked={!evaluated.needsConfirmation}
                   disabled={working || (evaluated.needsConfirmation && !evaluated.canReview)} onChange={event => {
                     const checked = event.target.checked;
                     if (!form.intake || (checked && !evaluated.canReview)) return;
@@ -340,7 +341,7 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
             {!evaluated.canReview && <p className="calc-error calc-note" role="alert">Edit the workloads to resolve the highlighted usage or pricing inputs before calculating.</p>}
             <div className="hidden lg:flex lg:justify-end">{calculationButton}</div>
           </section>
-          <SpendingPanel lines={evaluated.lines} intake={form.intake}>{calculationButton}</SpendingPanel>
+          <SpendingPanel evaluation={evaluated} intake={form.intake} working={working}>{calculationButton}</SpendingPanel>
         </div>
       )}
       {step === "results" && calculation && (

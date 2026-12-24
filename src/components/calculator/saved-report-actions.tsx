@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import type { EmailStatus, SavedReport } from "@/leads/delivery-contract";
 
 const emailLabels: Record<EmailStatus, string> = {
-  accepted: "Email accepted for sending.",
+  accepted: "Brevo accepted the email for sending. Inbox delivery is unconfirmed.",
   disabled: "Email sending is disabled.",
-  unavailable: "Email delivery is temporarily unavailable.",
+  unavailable: "The email could not be sent.",
   rate_limited: "Email sending is temporarily rate limited.",
   uncertain: "Email delivery status could not be confirmed.",
 };
@@ -28,11 +28,11 @@ export function SavedReportActions({ saved, message }: { saved: SavedReport; mes
 
   return (
     <div className="min-w-0 space-y-3">
-      <div role="status" tabIndex={-1} ref={confirmation}>
-        <p className="font-semibold text-brand-dark">Report saved successfully. Your report link is ready.</p>
+      <div className="space-y-2 rounded-lg border border-emerald-200 bg-white p-3 text-sm" tabIndex={-1} ref={confirmation}>
+        <p className="font-bold text-brand-dark">Report saved. Your shareable link is ready.</p>
         {message && <p>{message}</p>}
-        <p>{emailLabels[saved.emailStatus]}</p>
       </div>
+      <p className="text-sm text-slate-700"><strong>Email status</strong> · {emailLabels[saved.emailStatus]}</p>
       <p className="text-sm text-slate-700">Anyone with the link can view the saved estimate.</p>
       <div>
         <label className="calc-label" htmlFor="saved-report-url">Shareable report URL</label>

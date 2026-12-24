@@ -5,7 +5,7 @@ import { Results } from "../src/components/calculator/report";
 import { calculatePortfolio, resultForDraft, type Calculation } from "../src/calculator/calculation";
 import { editWorkload, exampleDraft, type CalculatorDraft } from "../src/calculator/draft";
 import { usd } from "../src/calculator/labels";
-import { validateDraft, type Field } from "../src/calculator/validation";
+import { spendingStatus, validateDraft, type Field } from "../src/calculator/validation";
 import { classifySavings, optimisePortfolio } from "../src/optimisation";
 
 const noop = () => {};
@@ -106,11 +106,16 @@ describe("calculator dashboard rendering", () => {
     expect(summary).toContain("Projected spending increase");
     expect(summary).toContain("Annual savings</dt><dd>-$1,080.00");
     expect(summary).toContain("Percentage savings</dt><dd>-10%");
+    const attribution = block(markup, "savings-attribution-title", "</figure>");
+    expect(attribution).toContain("Cost increases extend left of zero.");
+    expect(attribution).toContain('style="width:50%;right:50%"');
   });
 
   it("distinguishes tiny nonzero amounts from zero and displays large valid costs", () => {
     const tiny = dashboard(patch(example(), { monthlyRequests: "1", inputTokensPerRequest: "1", outputTokensPerRequest: "0" }));
     expect(tiny).toContain("Current monthly cost</dt><dd>&lt;$0.01");
+    expect(usd(-0)).toBe("$0.00");
+    expect(usd(-0.001)).toBe("−<$0.01");
     const large = patch(example(), { monthlyRequests: String(Number.MAX_SAFE_INTEGER), inputTokensPerRequest: "1", outputTokensPerRequest: "0" });
     const calculation = calculatePortfolio(submit(large));
     if (calculation.result.kind !== "success") throw new Error("Expected priced workload");
@@ -128,11 +133,12 @@ describe("calculator dashboard rendering", () => {
     const markup = dashboard({ ...draft, workloads: [...draft.workloads, scheduled(draft)] });
     expect(markup).toContain("1 of 2 workloads priced");
     expect(markup).toContain("Current monthly subtotal</dt><dd>$900.00");
-    expect(markup).toContain("Known monthly savings</dt><dd>$225.00");
+    expect(markup).toContain("Monthly savings on priced workloads</dt><dd>$225.00");
     expect(markup).not.toContain('class="result-annual"');
     expect(markup).toContain("Edit Scheduled workload");
     expect(markup).toContain("Enter a representative UTC date and time");
     expect(markup).toContain("Complete your estimate");
+    expect(spendingStatus(validateDraft({ ...draft, workloads: [...draft.workloads, scheduled(draft)] }), false)).toBe("Pricing unresolved");
   });
 
   it("omits numeric totals and charts for a fully unresolved report", () => {

@@ -6,9 +6,8 @@ export function ReportPreview() {
       <div className="report-head">
         <div className="flex items-center gap-3">
           <span className="icon-tile"><ChartNoAxesColumn size={19} aria-hidden="true" /></span>
-          <h2 id="report-title">Savings report</h2>
+          <h2 id="report-title">Example savings report</h2>
         </div>
-        <span className="sample-label">Illustrative example</span>
       </div>
       <dl className="report-highlight">
         <div>
@@ -31,7 +30,7 @@ export function ReportPreview() {
         </div>
       </dl>
       <dl className="annual"><div><dt>Potential annual savings</dt><dd>$18,720</dd></div></dl>
-      <figcaption>All figures are illustrative.</figcaption>
+      <figcaption>Illustrative figures. Use the calculator to estimate savings for your workloads.</figcaption>
     </figure>
   );
 }

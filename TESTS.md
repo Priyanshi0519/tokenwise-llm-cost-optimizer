@@ -1,6 +1,6 @@
 # Verification
 
-Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `git diff --check`. Leave `AI_INTAKE_ENABLED=false`. The ordinary test suite requires no live credentials.
+Run `npm run lint`, `npx next typegen`, `npm run typecheck`, `npm test`, `npm run build` and `git diff --check`. Leave `AI_INTAKE_ENABLED=false`. The ordinary test suite requires no live credentials.
 
 ## GitHub Actions
 
@@ -24,7 +24,7 @@ the **Lint, typecheck, test and build** job is green. On a pull request, the sam
 
 | Evidence | Result |
 | --- | --- |
-| Offline automated tests | Prompt 14B passed 634 tests, including the 616 from Prompt 14A. The opt-in live Redis case was skipped. |
+| Offline automated tests | Prompt 15 passed 636 tests, up from 634 in Prompt 14B. The opt-in live Redis case was skipped. |
 | Mocked provider tests | Groq extraction and failures, Supabase RPC responses, and Brevo delivery outcomes were tested with fixtures. Redis scripts also run against an in-memory simulator. |
 | Local production build | Earlier local browser checks used a production build with mocked upstreams for report saves and sharing. Prompt 13 served and inspected five 1200 × 630 previews from local fixture data. |
 | Isolated PostgreSQL | Prompt 12 applied both migrations and exercised database permissions, historical lookup, submission replay and delivery claims in PGlite. |
@@ -32,8 +32,23 @@ the **Lint, typecheck, test and build** job is green. On a pull request, the sam
 | User-confirmed live Supabase | The owner applied both migrations and confirmed the public report smoke test and browser retrieval. |
 | User-confirmed live Brevo | The owner confirmed receipt of a report email and a Supabase delivery state of `accepted`. |
 | User-confirmed local Open Graph | The owner confirmed local image verification. External social crawler previews remain unverified. |
-| Live Groq | The strict-schema request returned HTTP 400. The later JSON Object Mode request returned HTTP 200 and reconciled usage, then the app returned HTTP 422. A live editable draft remains unverified. |
+| Live Groq | A controlled December 24, 2026 request succeeded after the switch to JSON Object Mode and the prompt update. The editable draft and human confirmation were manually verified. |
 | Production deployment | Pending. Local production builds do not exercise the final public origin. |
+
+## December 24, 2026 live Groq verification
+
+Groq rejected the original strict structured-output request with a schema-related HTTP 400.
+JSON Object Mode resolved the provider rejection. The first JSON response reached TokenWise
+and failed strict application-side validation. The prompt was then updated with explicit nested
+structures, source evidence requirements and a complete synthetic example.
+
+A subsequent controlled live request returned HTTP 200 in approximately 1,359 ms. The usage
+hold reconciled to 301 microdollars ($0.000301) at list-price-equivalent rates.
+That figure is for application accounting. The account was on the free tier.
+The draft contained OpenAI GPT-6.2 Sol, 10,000 monthly requests, 1,000 average input tokens,
+200 average output tokens and a good-enough quality requirement. Manual browser verification
+confirmed that the extracted fields were editable and calculation required human confirmation.
+This is a historical manual check. The timing is a single observation.
 
 ## Prompt 14A Groq compatibility
 

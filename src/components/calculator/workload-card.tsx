@@ -182,9 +182,9 @@ export function WorkloadCard({ evaluation, index, prefs, provenance, showErrors,
           <span className="icon-tile size-9"><Layers3 size={17} aria-hidden="true" /></span>
           <h3 className="text-base font-bold" id={`heading-${line.id}`}>{title}</h3>
         </div>
-        <div className="flex shrink-0 gap-1">
-          <button className="calc-icon-button" type="button" disabled={!canAdd} aria-label={`Duplicate workload ${index + 1}`} title={`Duplicate workload ${index + 1}`} onClick={onDuplicate}><Copy size={17} aria-hidden="true" /></button>
-          <button className="calc-icon-button" type="button" disabled={!canRemove} aria-label={`Remove workload ${index + 1}`} title={`Remove workload ${index + 1}`} onClick={onRemove}><Trash2 size={17} aria-hidden="true" /></button>
+        <div className="flex flex-wrap gap-1">
+          <button className="calc-card-action" type="button" disabled={!canAdd} aria-label={`Duplicate workload ${index + 1}`} onClick={onDuplicate}><Copy size={16} aria-hidden="true" />Duplicate</button>
+          <button className="calc-card-action" type="button" disabled={!canRemove} aria-label={`Remove workload ${index + 1}`} onClick={onRemove}><Trash2 size={16} aria-hidden="true" />Remove</button>
         </div>
       </div>
       <div className="calc-card-body space-y-5">

@@ -17,7 +17,7 @@ export function ReportNextSteps({ classification, onEdit, actions }: {
       </> : classification === "meterline_consultation" ? <>
         <h3 id="report-next-steps">Meterline consultation</h3>
         <p>Your projected operational savings exceed $1,000 per month. A Meterline call would help you review additional savings opportunities and plan how to capture them.</p>
-        <p>Meterline is fictional. This demo records call interest only.</p>
+        <p>Meterline is fictional. Use this demo form to register your interest in a call.</p>
         {actions?.meterline_consultation}
       </> : classification === "low_savings_price_alert" ? <>
         <h3 id="report-next-steps">Price-drop alerts</h3>

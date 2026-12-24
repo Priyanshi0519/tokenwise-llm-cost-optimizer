@@ -96,7 +96,7 @@ The capture included all nullable branches and had no references or definitions.
 }
 ```
 
-Groq documents `anyOf` and the strict model's object requirements. The diagnostic gives a keyword without a failing path. It doesn't establish that the name union or any particular branch caused the rejection. JSON Object Mode removes the provider schema and its validation step. The prompt now explicitly requests one JSON object and enumerates every required key. Groq checks JSON syntax in this mode. TokenWise enforces structure, field types, bounds and source evidence on the server. Malformed or invalid output follows the existing manual fallback after settlement. The adapter still makes one call per admitted extraction. Successful live extraction with this format remains unverified. [Groq Structured Outputs](https://console.groq.com/docs/structured-outputs)
+Groq documents `anyOf` and the strict model's object requirements. The diagnostic gives a keyword without a failing path. It doesn't establish that the name union or any particular branch caused the rejection. JSON Object Mode removes the provider schema and its validation step. The prompt now explicitly requests one JSON object and enumerates every required key. Groq checks JSON syntax in this mode. TokenWise enforces structure, field types, bounds and source evidence on the server. Malformed or invalid output follows the existing manual fallback after settlement. The adapter still makes one call per admitted extraction. [Groq Structured Outputs](https://console.groq.com/docs/structured-outputs)
 
 ## Prompt 14B output validation
 
@@ -107,6 +107,11 @@ The Prompt 14A template listed the required keys with all-null values. It left t
 The existing server-only event adds `validation.phase`, `validation.reason` and up to five issues with fixed reasons, allowlisted schema paths and allowlisted Zod codes. Reasons cover malformed JSON, missing and extra keys, wrong field types, unsupported enums, numeric failures, source mismatches, provenance failures, truncation and other contract violations. Array indexes collapse to `[]`. Unexpected field names, values, evidence, descriptions, raw provider messages and Zod messages stay out of the event. The client still receives the manual fallback with its existing error code.
 
 ## Server validation, mapping and review
+
+The December 24, 2026 controlled live verification succeeded after the updated prompt.
+Groq returned HTTP 200 in approximately 1,359 ms and usage reconciled to 301 microdollars
+($0.000301) at list-price-equivalent rates for the free-tier request. The OpenAI GPT-6.2 Sol
+draft was editable and required confirmation before calculation. [Historical live verification](TESTS.md#december-24-2026-live-groq-verification)
 
 - A successful response with `overflow: true` must carry an empty list and triggers an actionable error. More than three returned entries also trigger that error. Empty with `overflow: false` means no identifiable workload. A provider omission cannot be detected from structurally valid JSON alone, so the editor requires human review.
 - Direct identifiers and names serve as their own quotes. An inferred name supplies `{value, quote}`. The two categorized requirements use enums and quotes. Only task and name can be inferred by the model. Code expands this contract into the existing rich extraction types and preserves all four advanced operating fields.

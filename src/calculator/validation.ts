@@ -274,3 +274,11 @@ export function spendingPreview(lines: readonly EvaluatedLine[]) {
   const hasUnresolved = lines.some(line => line.baseline?.kind === "unresolved_pricing");
   return { monthly: priced ? monthly : null, priced, requests, knownRequests, hasUnresolved, complete: priced === lines.length };
 }
+
+export function spendingStatus({ canReview, needsConfirmation, lines }: CalculatorEvaluation, working: boolean) {
+  if (working) return "Calculating savings…";
+  if (!canReview) return "Check missing or invalid inputs";
+  if (needsConfirmation) return "Awaiting human confirmation";
+  if (lines.some(line => line.baseline?.kind === "unresolved_pricing")) return "Pricing unresolved";
+  return "Ready to calculate";
+}

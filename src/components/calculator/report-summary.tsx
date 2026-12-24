@@ -26,10 +26,10 @@ export function ReportSummary({ totals, complete, priced, workloadCount }: {
           ? "Known subtotals cover priced workloads only. Resolve the remaining prices to see full portfolio savings."
           : "Complete the missing pricing information to see costs and savings."}</p>}
       </div>
-      {totals && <dl className="result-metrics">
+      {totals && <dl className={complete && !annualHighlight ? "result-metrics result-metrics-five" : "result-metrics"}>
         <div><dt>{complete ? "Current monthly cost" : "Current monthly subtotal"}</dt><dd>{usd(totals.currentMonthlyCost)}</dd></div>
         <div><dt>{complete ? "Optimised monthly cost" : "Optimised monthly subtotal"}</dt><dd>{usd(totals.operationalMonthlyCost)}</dd></div>
-        <div><dt>{complete ? "Monthly savings" : "Known monthly savings"}</dt><dd>{usd(totals.monthlySavings)}</dd></div>
+        <div><dt>{complete ? "Monthly savings" : "Monthly savings on priced workloads"}</dt><dd>{usd(totals.monthlySavings)}</dd></div>
         {complete && <div><dt>Percentage savings</dt><dd>{percentage(totals.savingsPercentage)}
           {totals.savingsPercentage === null && <span className="block text-xs font-normal text-slate-600">Current cost is zero.</span>}</dd></div>}
         {complete && !annualHighlight && <div><dt>Annual savings</dt><dd>{usd(totals.annualSavings)}</dd></div>}
@@ -70,7 +70,7 @@ export function AttributionChart({ totals, complete }: { totals: PortfolioTotals
     <figure className="result-surface result-panel" aria-labelledby="savings-attribution-title">
       <figcaption>
         <h3 id="savings-attribution-title">Savings by strategy</h3>
-        <p>Monthly contribution in USD{complete ? "" : " for priced workloads"}.</p>
+        <p>Monthly contribution in USD{complete ? "" : " for priced workloads"}.{signed && " Cost increases extend left of zero."}</p>
       </figcaption>
       {max === 0 ? <p className="text-sm text-slate-700">No strategy changed the monthly cost under the supplied assumptions.</p> : <>
         <dl className="space-y-3">
@@ -83,9 +83,11 @@ export function AttributionChart({ totals, complete }: { totals: PortfolioTotals
             </div>
           </div>)}
         </dl>
-        <dl className="result-chart-label border-t border-line pt-3 font-semibold">
-          <dt>{complete ? "Operational monthly savings" : "Known operational monthly savings"}</dt>
-          <dd>{usd(totals.monthlySavings)}</dd>
+        <dl className="border-t border-line pt-3 font-semibold">
+          <div className="result-chart-label">
+            <dt>{complete ? "Operational monthly savings" : "Operational savings on priced workloads"}</dt>
+            <dd>{usd(totals.monthlySavings)}</dd>
+          </div>
         </dl>
         <p className="text-xs leading-relaxed text-slate-600">Each amount is the change after the preceding strategies. Applying them in order counts overlapping savings once.{signed && " A negative amount means that step increased cost."} Displayed values may differ slightly when rounded.</p>
       </>}

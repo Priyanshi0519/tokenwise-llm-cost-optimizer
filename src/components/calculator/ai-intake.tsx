@@ -68,7 +68,7 @@ export function AiIntake({ available, onExtract, onManual }: {
         {!available && <p className="calc-note" role="status">{intakeMessages.feature_disabled}</p>}
         <form className="space-y-4" onSubmit={extract}>
           <div>
-            <label className="calc-label" htmlFor="ai-description">Workload description</label>
+            <label className="calc-label" htmlFor="ai-description">Workload description (required)</label>
             <textarea id="ai-description" className="calc-control resize-y py-3" rows={6} required
               aria-describedby={`ai-example ai-privacy ai-description-count${tooLong ? " ai-description-error" : ""}`}
               aria-invalid={tooLong || undefined} placeholder="Describe one or more workloads…"

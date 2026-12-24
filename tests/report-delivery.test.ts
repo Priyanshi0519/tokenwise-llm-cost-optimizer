@@ -139,9 +139,9 @@ describe("canonical links and success states", () => {
   });
 
   it.each([
-    ["accepted", "Email accepted for sending."],
+    ["accepted", "Brevo accepted the email for sending. Inbox delivery is unconfirmed."],
     ["disabled", "Email sending is disabled."],
-    ["unavailable", "Email delivery is temporarily unavailable."],
+    ["unavailable", "The email could not be sent."],
     ["rate_limited", "Email sending is temporarily rate limited."],
     ["uncertain", "Email delivery status could not be confirmed."],
   ] as const)("renders the same confirmed share link for %s email", (emailStatus, message) => {
@@ -149,6 +149,7 @@ describe("canonical links and success states", () => {
       saved: { code: "saved", publicId, reportUrl, emailStatus }, message: "",
     }));
     expect(markup).toContain(message);
+    expect(markup).toContain("Report saved. Your shareable link is ready.");
     expect(markup).toContain("Copy link");
     expect(markup).toContain(`href="${reportUrl}"`);
     expect(markup).toContain("readOnly");
