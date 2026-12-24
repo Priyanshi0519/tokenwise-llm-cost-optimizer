@@ -58,6 +58,20 @@ The December 24, 2026 controlled live check verified the JSON Object Mode path w
 the updated prompt after the previous strict-schema rejection and first application validation
 failure. [Historical live verification](TESTS.md#december-24-2026-live-groq-verification)
 
+Source validation checks numeric quotation boundaries and nearby units and role labels. A fragment
+inside a decimal, signed value, grouped number, or percentage cannot establish a token count.
+Daily and weekly request counts retain their original basis and are labelled as converted estimates.
+Provided quality, task and processing categories require clear support. Contradictory or ambiguous
+evidence fails extraction and leaves manual entry available. Task inference remains available with
+source evidence and explicit review.
+
+The calculator keeps unresolved model labels and unreviewed AI-derived names in the active form.
+The v2 saved-draft format retains structured fields and stable IDs. It omits that free text and marks
+cleared fields as missing. The same rule applies when restoring an older v2 draft, and the calculator
+rewrites the saved record after mount when it finds text to remove. Manual and reviewed names stay
+editable and can be stored. Raw descriptions, evidence objects and provider bodies are outside the
+draft format. Restoring an unreviewed draft still requires human confirmation before calculation.
+
 ## Pricing and token ceiling
 
 The validated `groq:openai/gpt-oss-20b` catalogue entry agrees with Groq's standard input rate of $0.17 and output rate of $0.36 per million tokens. Accounting charges standard rates and gross tokens even when Groq credits cached tokens toward rate limits. Reverify before changing the model, pricing, reasoner settings or schema. [Groq model card](https://console.groq.com/docs/model/openai/gpt-oss-20b), [prompt caching](https://console.groq.com/docs/prompt-caching)

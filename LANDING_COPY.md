@@ -30,7 +30,7 @@ Estimates use your workload inputs, published rates and the assumptions shown in
 
 ### Is my data stored?
 
-Manual calculator drafts are saved in this browser’s local storage (localStorage). When AI intake is enabled, our server sends your description to Groq, whose data handling is subject to its terms. TokenWise keeps raw AI descriptions and extraction evidence out of its report database.
+If you use AI intake, our server sends your description to Groq. Editable drafts are saved in this browser. Unreviewed AI names and unresolved model labels stay in the active form. Names and other text you enter or confirm can be saved locally. Avoid sensitive information and use Clear form to remove the saved draft.
 
 ### What happens when I save or share a report?
 

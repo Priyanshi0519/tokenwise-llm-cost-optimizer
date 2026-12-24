@@ -2,19 +2,121 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { normaliseExtraction } from "../src/ai-intake/normalisation";
+import { expandExtraction, normaliseExtraction, normaliseExtractionResult } from "../src/ai-intake/normalisation";
 import { resolveIntakeModel } from "../src/ai-intake/model-resolution";
 import { extractionSchema, type ExtractedWorkload } from "../src/ai-intake/schema";
 import { wireSchema } from "../src/ai-intake/wire";
 import {
   addWorkload, defaultDraft, editWorkload, exampleDraft, MAX_WORKLOADS, readDraft, removeWorkload, replaceWithIntake,
-  saveBrowserDraft, selectModel, serialiseDraft,
+  saveBrowserDraft, scrubBrowserDraft, selectModel, serialiseDraft, STORAGE_KEY,
 } from "../src/calculator/draft";
 import { confirmIntake } from "../src/calculator/provenance";
 import { spendingStatus, validateDraft } from "../src/calculator/validation";
 import { WorkloadCard } from "../src/components/calculator/workload-card";
 import { Review, SpendingPanel } from "../src/components/calculator/workload-review";
-import { description, inferred, missing, provided, workload } from "./fixtures/ai-intake";
+import { controlledSupportDescription, controlledSupportWorkload, description, inferred, missing, provided, wireWorkload, workload } from "./fixtures/ai-intake";
+
+function fromWire(source: string, ...workloads: ReturnType<typeof wireWorkload>[]) {
+  const expanded = expandExtraction(wireSchema.parse({ overflow: false, workloads }));
+  return expanded.ok ? normaliseExtractionResult(expanded.data, source) : expanded;
+}
+
+const emptyWire = wireWorkload({
+  name: null, provider: null, model: null, requests: null, input: null, output: null, task: null,
+  quality: null, prefix: null, batch: null, mode: null, cacheRead: null, cacheHit: null, easy: null,
+});
+
+describe("source evidence regressions", () => {
+  const audit = "Private ticket. 1,500 input tokens and 60 output tokens. Standard mode. We require frontier quality.";
+  const incorrect = { ...emptyWire, name: "Private ticket", input: "500 input tokens", output: "60 output tokens",
+    mode: { value: "batch", quote: "Standard mode" }, quality: { value: "cheapest_that_works", quote: "frontier quality" },
+  } as const;
+
+  it("rejects the audit response and accepts its corrected evidence", () => {
+    expect(fromWire(audit, incorrect)).toMatchObject({ ok: false, validation: { reason: "source_evidence_mismatch",
+      issues: [{ path: "$.workloads[].inputTokensPerRequest" }] } });
+    expect(fromWire(audit, { ...incorrect, input: "1,500 input tokens" }))
+      .toMatchObject({ ok: false, validation: { issues: [{ path: "$.workloads[].qualityRequirement" }] } });
+    const quality = { value: "must_stay_frontier", quote: "frontier quality" } as const;
+    expect(fromWire(audit, { ...incorrect, input: "1,500 input tokens", quality }))
+      .toMatchObject({ ok: false, validation: { issues: [{ path: "$.workloads[].processingMode" }] } });
+    expect(fromWire(audit, { ...incorrect, input: "1,500 input tokens", quality, mode: { value: "standard", quote: "Standard mode" } }))
+      .toMatchObject({ ok: true, data: { workloads: [{
+        inputTokensPerRequest: "1500", outputTokensPerRequest: "60", qualityRequirement: "must_stay_frontier",
+        current: { processingMode: "standard" },
+      }] } });
+  });
+
+  it.each([
+    ["1,500 input tokens", "500 input tokens"], ["150 input tokens", "50 input tokens"],
+    ["2.5 input tokens", "5 input tokens"], ["2.5 input tokens", "2"],
+    ["−500 input tokens", "500 input tokens"], ["- 500 input tokens", "500 input tokens"],
+    ["- 500 input tokens", "- 500 input tokens"], ["+500 input tokens", "500 input tokens"],
+    ["120% input growth", "20"], ["20 percent", "20"], ["1.5 million input tokens", "1.5"],
+    ["500 output tokens", "500 output tokens"], ["output tokens: 500", "500"],
+    ["500 tokens of output", "500 tokens"], ["500 input tokens per day", "500 input tokens"],
+  ])("rejects %s when supplied as input evidence %s", (source, input) => {
+    expect(fromWire(source, { ...emptyWire, input }).ok).toBe(false);
+  });
+
+  it("rejects a clipped percentage, a swapped output quote and a mismatched request period", () => {
+    expect(fromWire("120% of requests", { ...emptyWire, batch: "20% of requests" }).ok).toBe(false);
+    expect(fromWire("100 input tokens and 40 output tokens", {
+      ...emptyWire, input: "40 output tokens", output: "100 input tokens",
+    }).ok).toBe(false);
+    expect(fromWire("100 input tokens", { ...emptyWire, output: "100 input tokens" }).ok).toBe(false);
+    expect(normaliseExtraction({ workloads: [workload({ requests: provided({ count: 2000, basis: "month" }, "2k daily requests") })] },
+      description + " 2k daily requests.")).toBeNull();
+    expect(fromWire("Daily volume: 500 requests per month", { ...emptyWire, requests: "500 requests per month" }).ok).toBe(false);
+  });
+
+  it("keeps punctuation, abbreviations, decimal percentages and daily conversion", () => {
+    const input = fromWire("Usage: (1,500 input tokens), 0.2k output tokens. 2k daily requests. Reuse 12.5% of the prefix.", {
+      ...emptyWire, input: "1,500 input tokens", output: "0.2k output tokens", requests: "2k daily requests", prefix: "12.5%",
+    });
+    expect(input).toMatchObject({ ok: true, data: { workloads: [{
+      inputTokensPerRequest: "1500", outputTokensPerRequest: "200", monthlyRequests: "60000", repeatedPrefixPercent: "12.5",
+    }] } });
+    if (!input.ok) throw new Error("Expected draft");
+    expect(Object.values(input.data.intake)[0]).toMatchObject({ fields: { monthlyRequests: "inferred" }, requestBasis: { basis: "day" } });
+  });
+
+  it.each([
+    ["batch or standard", "batch"], ["not batch", "batch"], ["we can use batch", "batch"],
+    ["batch eligible", "batch"], ["we do not currently use batch", "batch"], ["batch is disabled", "batch"],
+  ] as const)("rejects ambiguous, negated or proposed processing in %s", (source, value) => {
+    expect(fromWire(source, { ...emptyWire, mode: { value, quote: "batch" } }).ok).toBe(false);
+  });
+
+  it("rejects ambiguous quality and contradictory or ungrounded task labels", () => {
+    const quality = { ...emptyWire, quality: { value: "must_stay_frontier", quote: "frontier or good enough" } } as const;
+    expect(fromWire("We need frontier or good enough", quality).ok).toBe(false);
+    expect(fromWire("We need frontier or good enough", {
+      ...emptyWire, quality: { value: "good_enough_is_fine", quote: "good enough" },
+    }).ok).toBe(false);
+    const task = { ...emptyWire, task: { value: "chat", quote: "nightly document summarisation", inferred: true } } as const;
+    expect(fromWire("nightly document summarisation", task).ok).toBe(false);
+    expect(fromWire("help our users", { ...emptyWire, task: { value: "chat", quote: "help our users", inferred: false } }).ok).toBe(false);
+  });
+
+  it("preserves the historical Groq example and a second task and quality in a synthetic response", () => {
+    const second = "We use Anthropic Claude Sonnet 5.5 for nightly document summarisation. We require top-tier quality. Currently processed in batches.";
+    const result = fromWire(controlledSupportDescription + "\n" + second, controlledSupportWorkload, {
+      ...emptyWire, provider: "Anthropic", model: "Claude Sonnet 5.5",
+      task: { value: "summarisation", quote: "nightly document summarisation", inferred: true },
+      quality: { value: "must_stay_frontier", quote: "top-tier quality" },
+      mode: { value: "batch", quote: "Currently processed in batches" },
+    });
+    expect(result).toMatchObject({ ok: true, data: { workloads: [
+      { providerId: "openai", modelKey: "openai:gpt-6.2-sol", monthlyRequests: "10000", inputTokensPerRequest: "1000",
+        outputTokensPerRequest: "200", taskType: "chat", qualityRequirement: "good_enough_is_fine", batchEligiblePercent: "0" },
+      { providerId: "anthropic", taskType: "summarisation", qualityRequirement: "must_stay_frontier", monthlyRequests: "",
+        current: { processingMode: "batch" } },
+    ] } });
+    if (!result.ok) throw new Error("Expected draft");
+    expect(Object.values(result.data.intake)[0]).toMatchObject({ reviewed: false, fields: { taskType: "inferred", qualityRequirement: "provided" } });
+  });
+});
 
 describe("structured extraction", () => {
   it("accepts one workload, independent workloads, and an empty no-workload result", () => {
@@ -219,7 +321,7 @@ describe("editable draft and human review", () => {
     for (const privateText of [description, "evidence", "providerResponse", "apiKey", "Authorization", "customer chat"]) {
       expect(raw).not.toContain(privateText);
     }
-    expect(readDraft(raw)).toEqual(draft);
+    expect(readDraft(raw)?.workloads[0]).toEqual({ ...draft.workloads[0], name: "" });
     expect(readDraft(serialiseDraft({ ...draft, intake: confirmIntake(draft.intake) }))).toBeNull();
     const complete = { ...defaultDraft(), ...mapped() };
     const reviewed = { ...complete, intake: confirmIntake(complete.intake) };
@@ -227,5 +329,47 @@ describe("editable draft and human review", () => {
     const mixed = { ...reviewed, workloads: [{ ...manual.workloads[0], id: "constructor" }, ...reviewed.workloads] };
     expect(validateDraft(readDraft(serialiseDraft(mixed))!).lines[0].baseline?.kind).toBe("success");
     expect(validateDraft(readDraft(serialiseDraft(draft))!).submission).toBeNull();
+  });
+
+  it("preserves structured values and manual names while scrubbing two unreviewed AI workloads, including old v2 records", () => {
+    const source = "Private project label";
+    const extracted = fromWire(source, { ...emptyWire, name: source, model: "project label" },
+      { ...emptyWire, name: { value: "Sensitive inferred name", quote: source } });
+    if (!extracted.ok) throw new Error("Expected draft");
+    const complete = mapped();
+    const manual = exampleDraft().workloads[0];
+    const draft = { ...defaultDraft(), workloads: [manual, ...extracted.data.workloads, ...complete.workloads],
+      intake: { ...extracted.data.intake, ...complete.intake } };
+    const legacy = JSON.stringify({ version: 2, form: draft });
+    const storage = { getItem: () => legacy, setItem: vi.fn(), removeItem: vi.fn() };
+    expect(scrubBrowserDraft(() => storage)).toBe("");
+    const [key, raw] = storage.setItem.mock.calls[0];
+    expect(key).toBe(STORAGE_KEY);
+    for (const privateText of [source, "project label", "Sensitive inferred name", "evidence", "providerResponse"]) {
+      expect(raw).not.toContain(privateText);
+    }
+    const restored = readDraft(legacy)!;
+    expect(readDraft(raw)).toEqual(restored);
+    expect(readDraft(serialiseDraft(draft))).toEqual(restored);
+    expect(restored.workloads.map(line => line.id)).toEqual(draft.workloads.map(line => line.id));
+    expect(restored.workloads[0]).toEqual(manual);
+    expect(restored.workloads[3]).toEqual({ ...complete.workloads[0], name: "" });
+    expect(restored.intake?.[restored.workloads[1].id]).toMatchObject({ reviewed: false, modelIssue: null, fields: { name: "missing" } });
+    expect(extracted.data.workloads[0].name).toBe(source);
+    expect(saveBrowserDraft(null, () => storage)).toBe("");
+    expect(storage.removeItem).toHaveBeenCalledWith(STORAGE_KEY);
+  });
+
+  it("lets users correct a restored name and requires confirmation again after an edit", () => {
+    const restored = readDraft(serialiseDraft({ ...defaultDraft(), ...mapped() }))!;
+    expect(validateDraft(restored)).toMatchObject({ canReview: false, needsConfirmation: true, submission: null });
+    const renamed = editWorkload(restored, { ...restored.workloads[0], name: "My workload" }, "name");
+    const roundTrip = readDraft(serialiseDraft(renamed))!;
+    expect(roundTrip.workloads[0].name).toBe("My workload");
+    expect(validateDraft(roundTrip)).toMatchObject({ canReview: true, needsConfirmation: true, submission: null });
+    const confirmed = { ...roundTrip, intake: confirmIntake(roundTrip.intake!) };
+    expect(validateDraft(confirmed).submission).not.toBeNull();
+    const changed = editWorkload(confirmed, { ...confirmed.workloads[0], outputTokensPerRequest: "600" }, "outputTokensPerRequest");
+    expect(validateDraft(changed)).toMatchObject({ canReview: true, needsConfirmation: true, submission: null });
   });
 });

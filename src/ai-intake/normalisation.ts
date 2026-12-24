@@ -10,11 +10,42 @@ import type { WireExtraction } from "./wire";
 
 const quantity = /(?<![\w.,+\-−])((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:\s*(million\b|thousand\b|[km]\b))?(?!\w|[.,]\d)/gi;
 const period = /\b(monthly|weekly|daily)\b|(?:\b(?:per|each|every|a)\s+(?:calendar\s+)?|\/\s*)(month|week|day)\b/gi;
+const tokenFields = ["inputTokensPerRequest", "outputTokensPerRequest", "cacheReadTokensPerRequest"] as const;
+const percentageFields = ["repeatedPrefixPercent", "batchEligiblePercent", "cacheHitRate", "easyRequestPercent"] as const;
+const numericFields = new Set<string>(["requests", ...tokenFields, ...percentageFields]);
+
+const qualityEvidence = {
+  must_stay_frontier: /\b(?:frontier|top[- ]tier|highest quality|best (?:possible )?quality)\b/i,
+  good_enough_is_fine: /\b(?:good enough|standard quality|mid[- ]tier quality|adequate quality)\b/i,
+  cheapest_that_works: /\b(?:cheapest|lowest[- ]cost|lowest price|basic quality)\b/i,
+};
+const modeEvidence = {
+  standard: /\b(?:standard|synchronous(?:ly)?|real[- ]time|online processing)\b/i,
+  batch: /\b(?:batch(?:ed|es|ing)?|asynchronous batch)\b/i,
+};
+const taskEvidence = {
+  chat: /\b(?:chat(?:bot|bots)?|conversational (?:assistant|support))\b/i,
+  classification_extraction: /\b(?:classif(?:y|ies|ication)|extract(?:s|ing|ion)? (?:data|fields|entities)|data extraction)\b/i,
+  summarisation: /\bsummari[sz](?:e[sd]?|ing|ation)\b|\bsummar(?:y|ies)\b/i,
+  code_generation: /\b(?:cod(?:e|ing) (?:generation|review|assistant)|generat(?:e|es|ing) code)\b/i,
+  rag_qa: /\b(?:rag|retrieval[- ]augmented|retrieval (?:q\s*&\s*a|question answering)|question answering)\b/i,
+  agentic_multi_step: /\b(?:agentic|multi[- ]step|tool[- ]calling agent)\b/i,
+};
+
+function supportsCategory(
+  evidence: string, value: string, patterns: Record<string, RegExp>, inferred = false,
+) {
+  if (/\b(?:no|not|never|without|instead of|rather than|except|don't|doesn't|isn't|aren't)\b/i.test(evidence)) return false;
+  if (/\b(?:either|or|possibly|maybe|depends)\b/i.test(evidence)) return false;
+  const matches = Object.entries(patterns).filter(([, pattern]) => pattern.test(evidence));
+  return matches.length === 1 ? matches[0][0] === value : inferred && matches.length === 0;
+}
 
 function statedNumber(evidence: string, percentage: boolean) {
   const matches = [...evidence.matchAll(quantity)];
   if (!matches.length && percentage && /\bhalf\b/i.test(evidence)) return 50;
   if (matches.length !== 1 || /\d\s*[–—-]|\d\s*\/\s*\d|\b(?:between|to)\s+\d/i.test(evidence)) return null;
+  if (/(?:[+\-−]|\b(?:plus|minus|negative))\s*$/i.test(evidence.slice(0, matches[0].index))) return null;
   const [, raw, unit] = matches[0];
   const power = unit ? (/^m/i.test(unit) ? 6 : 3) : 0;
   if (percentage && (unit || !/\d\s*(?:%|percent\b|per cent\b)/i.test(evidence))) return null;
@@ -73,14 +104,46 @@ export function expandExtraction(wire: WireExtraction): ValidationResult<Extract
     { ok: false, validation: diagnoseSchema("expansion", parsed.error, input) };
 }
 
-function evidenceAppears(description: string, evidence: string) {
+function evidenceAppears(description: string, evidence: string, key: string) {
   const word = /[\p{L}\p{N}]/u;
   for (let index = description.indexOf(evidence); index !== -1; index = description.indexOf(evidence, index + 1)) {
-    if (word.test(evidence[0]) && word.test(description[index - 1] ?? "")) continue;
-    if (word.test(evidence[evidence.length - 1]) && word.test(description[index + evidence.length] ?? "")) continue;
+    const before = description.slice(0, index);
+    const after = description.slice(index + evidence.length);
+    if (word.test(evidence[0]) && word.test(before.at(-1) ?? "")) continue;
+    if (word.test(evidence.at(-1) ?? "") && word.test(after[0] ?? "")) continue;
+    if (numericFields.has(key) && !completeNumericEvidence(evidence, before, after, key)) continue;
+    if (key === "taskType" || key === "qualityRequirement" || key === "processingMode") {
+      if (/\b(?:either|or)\s*$/i.test(before) || /^\s+or\b/i.test(after) ||
+          /\b(?:not|never|no|neither|nor|without|instead of|rather than|don't|doesn't|isn't|aren't)\s+(?:(?:currently|actually|use|run|need|require|want|in|a|the)\s+)*$/i.test(before) ||
+          /^\s+(?:(?:is|are|was|were)\s+)?(?:disabled|unnecessary|not\s+(?:used|required|needed|enabled))\b/i.test(after)) continue;
+    }
+    if (key === "processingMode" &&
+        (/\b(?:can|could|may|might|would|should|plan to)\s+(?:(?:be|use|run|process|in)\s+)*$/i.test(before) ||
+          /^\s+eligible\b/i.test(after))) continue;
     return true;
   }
   return false;
+}
+
+function completeNumericEvidence(evidence: string, before: string, after: string, key: string) {
+  const startsWithQuantity = /^(?:\d|\.\d)/.test(evidence.trimStart());
+  if (startsWithQuantity && (/(?:[+\-−]|\b(?:plus|minus|negative))\s*$/i.test(before) || /\d[.,]$/.test(before) ||
+      /\d\s*[–—/]\s*$/.test(before))) return false;
+  if (/\d$/.test(evidence.trimEnd()) && /^(?:[.,]\d|\s*(?:%|percent\b|per cent\b|million\b|thousand\b|[km]\b)|\s*[-–—/]\s*\d)/i.test(after)) return false;
+  const precedingPeriod = startsWithQuantity ? before.match(/\b(?:daily|weekly|monthly)(?:\s+(?:volume|requests))?\s*[:=]?\s*$/i)?.[0] : undefined;
+  if (key === "requests") return !precedingPeriod || statedBasis(precedingPeriod) === statedBasis(evidence);
+  if (key !== "inputTokensPerRequest" && key !== "outputTokensPerRequest" && key !== "cacheReadTokensPerRequest") return true;
+
+  // Include adjacent role labels for short quotes such as "500 tokens" in
+  // "500 tokens of output", without borrowing labels from the next quantity.
+  const prefix = startsWithQuantity ? before.match(/\b(?:input|output)(?:\s+tokens?)?\s*(?:[:=]\s*|\s+)$/i)?.[0] ?? "" : "";
+  const suffix = after.match(/^\s*(?:(?:tokens?|of|are|were)\s+)*(?:input|output)\b/i)?.[0] ?? "";
+  const phrase = prefix + evidence + suffix;
+  if (key !== "outputTokensPerRequest" && /\boutput\b/i.test(phrase)) return false;
+  if (key === "outputTokensPerRequest" && /\binput\b/i.test(phrase)) return false;
+  // A quote that omits an adjacent billing period is still a period total.
+  return !precedingPeriod &&
+    !/^\s*(?:(?:input|output|cached|tokens?)\s+)*(?:per|each|every|a|\/)\s*(?:calendar\s+)?(?:month|week|day)\b/i.test(after);
 }
 
 function groundingFailure(line: ExtractedWorkload, description: string, index: number): ValidationDiagnostic | undefined {
@@ -92,7 +155,7 @@ function groundingFailure(line: ExtractedWorkload, description: string, index: n
   for (const [key, field] of Object.entries(line)) {
     if (field.value === null) continue;
     if (!field.evidence) return badProvenance(key);
-    if (!evidenceAppears(description, field.evidence)) return evidenceMismatch(key);
+    if (!evidenceAppears(description, field.evidence, key)) return evidenceMismatch(key);
     if (field.provenance === "inferred" && key !== "name" && key !== "taskType") return badProvenance(key);
   }
   for (const key of ["name", "provider", "model"] as const) {
@@ -102,15 +165,26 @@ function groundingFailure(line: ExtractedWorkload, description: string, index: n
   const { requests } = line;
   if (requests.value && (!requests.evidence || requests.value.count !== statedNumber(requests.evidence, false) ||
       requests.value.basis !== statedBasis(requests.evidence))) return badNumber("requests");
-  for (const key of ["inputTokensPerRequest", "outputTokensPerRequest", "cacheReadTokensPerRequest"] as const) {
+  for (const key of tokenFields) {
     const field = line[key];
-    if (field.value !== null && (!field.evidence || field.value !== statedNumber(field.evidence, false) || statedBasis(field.evidence))) {
+    if (field.value !== null && (!field.evidence || field.value !== statedNumber(field.evidence, false) || [...field.evidence.matchAll(period)].length)) {
       return badNumber(key);
     }
   }
-  for (const key of ["repeatedPrefixPercent", "batchEligiblePercent", "cacheHitRate", "easyRequestPercent"] as const) {
+  for (const key of percentageFields) {
     const field = line[key];
     if (field.value !== null && (!field.evidence || field.value !== statedNumber(field.evidence, true))) return badNumber(key);
+  }
+  const { taskType, qualityRequirement, processingMode } = line;
+  if (taskType.value && (!taskType.evidence || !supportsCategory(taskType.evidence, taskType.value, taskEvidence, taskType.provenance === "inferred"))) {
+    return evidenceMismatch("taskType");
+  }
+  if (qualityRequirement.value && (!qualityRequirement.evidence || !supportsCategory(qualityRequirement.evidence, qualityRequirement.value, qualityEvidence))) {
+    return evidenceMismatch("qualityRequirement");
+  }
+  if (processingMode.value && (!processingMode.evidence || !supportsCategory(processingMode.evidence, processingMode.value, modeEvidence) ||
+      /\b(?:can|could|may|might|eligible|plan(?:ned)?|would|should|if)\b/i.test(processingMode.evidence))) {
+    return evidenceMismatch("processingMode");
   }
 }
 

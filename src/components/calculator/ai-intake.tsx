@@ -80,7 +80,7 @@ export function AiIntake({ available, onExtract, onManual }: {
             {tooLong && <p id="ai-description-error" className="calc-note calc-error" role="alert">{intakeMessages.invalid_input}</p>}
             <p id="ai-example" className="calc-help"><strong>Example</strong> Our OpenAI code review assistant uses GPT-6.2 Sol for 100k requests per month, averaging 2k input and 500 output tokens per request. Half the requests can be batched.</p>
           </div>
-          <p id="ai-privacy" className="calc-help"><strong>Privacy.</strong> When extraction is enabled, TokenWise sends your description to Groq. Keep API keys, passwords, customer personal information, confidential prompts, and sensitive company data out of the description.</p>
+          <p id="ai-privacy" className="calc-help"><strong>Privacy.</strong> Extracting workloads sends your description to Groq. Draft fields are saved in this browser. Unreviewed AI names and unresolved model labels stay in this session, and text you enter or confirm can be saved. Keep sensitive information out of the form. Use Clear form to remove the saved draft.</p>
           {error && <p className="calc-note calc-error" role="alert">{error}</p>}
           <p className="sr-only" role="status">{loading ? "Extracting workloads." : ""}</p>
           <div className="flex flex-wrap gap-2.5">

@@ -124,6 +124,17 @@ offline test suite, the production build and `git diff --check` passed.
    manual entry. Stop after the one submission and leave the quota ledger intact.
 4. Stop the dev server and close the PowerShell session to discard the temporary flag.
 
+## AI provenance and private draft regressions
+
+Offline tests send synthetic provider output through the compact wire schema and source validator.
+They cover clipped numbers, signs, percentages, swapped token roles, daily and weekly conversion,
+contradictory categories, and the wording of the December 24 support-chatbot extraction. The
+historical live Groq verification is recorded separately above.
+
+Draft tests exercise legacy v1 and v2 restoration, removal of unreviewed AI names and unresolved
+labels, preservation of manual and reviewed values, multiple workloads, local clearing, and
+confirmation after restoration and editing.
+
 ## Financial correctness regressions
 
 - `optimisation.test.ts` verifies the 1,100-token cache reproduction, complementary decimal shares,

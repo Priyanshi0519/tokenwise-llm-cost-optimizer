@@ -5,9 +5,7 @@ free and requires no account.
 
 ## What TokenWise stores
 
-Manual calculator drafts are saved in this browser’s local storage (localStorage). When AI intake is enabled,
-our server sends your description to Groq, whose data handling is subject to its terms.
-TokenWise keeps raw AI descriptions and extraction evidence out of its report database.
+If you use AI intake, our server sends your description to Groq. Editable drafts are saved in this browser. Unreviewed AI names and unresolved model labels stay in the active form. Names and other text you enter or confirm can be saved locally. Avoid sensitive information and use Clear form to remove the saved draft.
 
 If you choose to save a report, Supabase stores your email and any optional contact details
 separately from the report. Anyone with the link can view its shareable workload estimates and
@@ -181,7 +179,9 @@ For a pre-dispatch token denial, `token_quota_detail` identifies the combined mi
 
 The normaliser uses `draftFromWorkload` for complete records and `blankWorkload` for partial records. Missing usage, task and quality stay blank. Suggested prefix and batch percentages are 0%, and missing current processing uses standard mode. The editor identifies provided fields, AI inferences, conversions, defaults and required inputs. Importing over existing inputs requires confirmation. A successful import opens the same editable workload cards and **Review workloads** flow as manual entry. Explicit review confirmation and ordinary calculator validation must both pass before the existing browser worker can calculate. Editing an extracted workload marks the changed fields as user-provided where populated and reopens review for that workload.
 
-Browser storage v2 reads v1 manual drafts and retains stable IDs, editable fields, field origins and confirmation state. An authorised extraction sends the description to Groq. Keep API keys, passwords, customer personal information, confidential prompts and sensitive company data out of the text. The app keeps the description in the intake panel's memory and uses evidence for server-side validation. Browser storage keeps the draft and review metadata, including unresolved model labels while needed for correction. Provider bodies, evidence snippets and the application credential stay outside the saved draft. Closing or cancelling intake or encountering an extraction error leaves the current draft available through manual entry.
+The server checks that numeric quotes capture the complete quantity and that explicit input and output labels agree with the extracted field. Daily and weekly request counts are converted and marked for review. A supplied quality or processing mode needs clear supporting text. Tasks may be inferred when source evidence supports the inference and gives no clear contradiction. Rejected evidence leaves manual entry available.
+
+Browser storage v2 reads v1 manual drafts and retains stable IDs, structured usage, field origins, preferences and confirmation state. The raw description, evidence objects and provider response bodies are outside the draft format. Unreviewed AI names and unresolved model labels stay in the active form. On reload, supply a name or model again where those fields are blank. The app also removes this text from older unreviewed v2 records when reopening the calculator. Manual names and reviewed drafts are preserved, and text you enter or confirm may be saved. Avoid confidential details and clear the local draft from the calculator when finished. Closing or cancelling intake or encountering an extraction error leaves the current draft available through manual entry.
 
 Run the mocked provider, route and calculator intake tests with `npm test -- tests/ai-intake.test.ts tests/groq-intake.test.ts tests/ai-intake-route.test.ts`. These tests use fixture descriptions and synthetic credentials. Run `npm test` for the complete suite.
 

@@ -133,6 +133,11 @@ export function defaultDraft(id?: string): CalculatorDraft {
 }
 
 export function readDraft(raw: string | null): CalculatorDraft | null {
+  const form = parseStoredDraft(raw);
+  return form && draftForStorage(form);
+}
+
+function parseStoredDraft(raw: string | null): CalculatorDraft | null {
   if (raw === null) return null;
   try {
     return storedSchema.safeParse(JSON.parse(raw)).data?.form ?? null;
@@ -141,8 +146,29 @@ export function readDraft(raw: string | null): CalculatorDraft | null {
   }
 }
 
+function draftForStorage(form: CalculatorDraft): CalculatorDraft {
+  if (!form.intake) return form;
+  const intake = { ...form.intake };
+  let changed = false;
+  const workloads = form.workloads.map(line => {
+    const review = reviewForWorkload(form.intake, line.id);
+    if (!review || review.reviewed) return line;
+    const name = review.nameEdited ? line.name : "";
+    const modelKey = getModelByKey(line.modelKey) ? line.modelKey : "";
+    if (name === line.name && modelKey === line.modelKey && !review.modelIssue) return line;
+    changed = true;
+    intake[line.id] = {
+      ...review, modelIssue: null,
+      fields: { ...review.fields, name: name.trim() ? review.fields.name : "missing",
+        modelKey: modelKey ? review.fields.modelKey : "missing" },
+    };
+    return { ...line, name, modelKey };
+  });
+  return changed ? { ...form, workloads, intake } : form;
+}
+
 export function serialiseDraft(form: CalculatorDraft) {
-  return JSON.stringify({ version: VERSION, form });
+  return JSON.stringify({ version: VERSION, form: draftForStorage(form) });
 }
 
 export function isBlankDraft(form: CalculatorDraft) {
@@ -164,6 +190,18 @@ export function loadBrowserDraft(getStorage: () => Pick<Storage, "getItem"> = ()
   } catch {
     return { draft: defaultDraft(), notice: "The saved draft is unavailable. You can still enter workloads." };
   }
+}
+
+/** Scrub older stored AI text after mount, without writing during render. */
+export function scrubBrowserDraft(getStorage: () => Pick<Storage, "getItem" | "setItem"> = () => localStorage) {
+  try {
+    const storage = getStorage();
+    const stored = parseStoredDraft(storage.getItem(STORAGE_KEY));
+    if (stored && draftForStorage(stored) !== stored) storage.setItem(STORAGE_KEY, serialiseDraft(stored));
+  } catch {
+    return "The saved draft could not be updated. You can clear it from this browser.";
+  }
+  return "";
 }
 
 export function saveBrowserDraft(form: CalculatorDraft | null, getStorage: () => Pick<Storage, "setItem" | "removeItem"> = () => localStorage) {

@@ -26,6 +26,7 @@ const modelIssueSchema = z.enum([
 export const workloadProvenanceSchema = z.strictObject({
   fields: z.record(z.enum(fieldKeys), provenanceSchema),
   reviewed: z.boolean(),
+  nameEdited: z.literal(true).optional(),
   approximate: z.array(z.enum(approximateIntakeFields)).max(approximateIntakeFields.length)
     .refine(fields => new Set(fields).size === fields.length),
   requestBasis: z.strictObject({ count: z.int().nonnegative(), basis: z.enum(["day", "week"]) }).nullable(),
@@ -73,7 +74,8 @@ export function updateIntakeFields(review: WorkloadProvenance, before: WorkloadD
     if (field === "monthlyRequests") requestBasis = null;
     if (field === "modelKey" && value) modelIssue = null;
   }
-  return { fields, approximate, requestBasis, modelIssue, reviewed: false };
+  return { ...review, fields, approximate, requestBasis, modelIssue, reviewed: false,
+    ...(editedField === "name" && { nameEdited: true as const }) };
 }
 
 export function confirmIntake(review: IntakeReview): IntakeReview {

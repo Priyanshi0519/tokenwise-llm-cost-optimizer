@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronDown, FlaskConical, Keyboard, Plus
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
   addWorkload, defaultDraft, editWorkload, exampleDraft, isBlankDraft, loadBrowserDraft, MAX_WORKLOADS, removeWorkload,
-  replaceWithIntake, saveBrowserDraft, updatePreferences, workloadControls,
+  replaceWithIntake, saveBrowserDraft, scrubBrowserDraft, updatePreferences, workloadControls,
   type CalculatorDraft, type IntakeDraft, type PreferenceDraft, type WorkloadDraft,
 } from "@/calculator/draft";
 import { resultForDraft, type CompletedCalculation } from "@/calculator/calculation";
@@ -119,6 +119,10 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
     }
   }, [form, step]);
   useEffect(() => () => runner.cancel(), [runner]);
+  useEffect(() => {
+    const message = scrubBrowserDraft();
+    if (message) queueMicrotask(() => setNotice(message));
+  }, []);
 
   function goTo(next: Step) {
     if (next !== step) headingFocus.current = true;
