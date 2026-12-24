@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { monthlyCacheStorageHours } from "../cost-engine/workload";
+import { disjointCacheShares } from "./decimal-allocation";
 import { qualityRequirementSchema } from "../catalogue/quality";
 import { cacheWriteTtlSchema, type ModelKey, type QualityAssessment, type ReadonlyData } from "../catalogue/schemas";
 import {
@@ -36,7 +38,7 @@ export const assumptionsSchema = z.strictObject({
   cacheWriteTtlMinutes: cacheWriteTtlSchema.optional(),
   cacheStorage: z.strictObject({
     storedTokens: z.int().positive(),
-    billableHours: z.number().positive().max(744),
+    billableHours: monthlyCacheStorageHours.positive(),
   }).optional(),
   easyRequestPercent: percent.optional(),
   easyQualityRequirement: qualityRequirementSchema.optional(),
@@ -45,7 +47,7 @@ export const assumptionsSchema = z.strictObject({
   commitmentDiscount: fraction.optional(),
   stacksWithBatch: z.boolean().optional(),
   stacksWithCache: z.boolean().optional(),
-}).refine(a => (a.cacheHitRate ?? 0) + (a.cacheWriteRate ?? 0) <= 1, {
+}).refine(a => disjointCacheShares(a.cacheHitRate ?? 0, a.cacheWriteRate ?? 0), {
   path: ["cacheWriteRate"], message: "Hits and separately billed writes must be disjoint shares of requests.",
 });
 

@@ -68,7 +68,10 @@ export function classifySavings(result: DashboardInput) {
   if (result.kind !== "success") return "incomplete";
   const savings = "totals" in result ? result.totals.monthlySavings : result.monthlySavings;
   if (!Number.isFinite(savings)) return "incomplete";
-  if (savings > 1000) return "meterline_consultation";
-  if (savings < 50) return "low_savings_price_alert";
+  // Match the USD display's nearest-cent, half-up rounding for positive
+  // savings. Compare the half-cent boundaries directly to avoid scaling
+  // large costs to unsafe integer cents.
+  if (savings >= 1000.005) return "meterline_consultation";
+  if (savings < 49.995) return "low_savings_price_alert";
   return "standard_report";
 }

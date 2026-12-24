@@ -2,6 +2,7 @@ import { hasBaseRates } from "../catalogue/pricing-conditions";
 import { calculateBaselineCost, type BaselineCost, type Workload } from "../cost-engine";
 import type { Candidate, Context, Model } from "./models";
 import type { CostSegment } from "./types";
+import { allocateDecimal } from "./decimal-allocation";
 
 type Cache = NonNullable<Workload["cache"]>;
 type Role = CostSegment["role"];
@@ -9,14 +10,7 @@ type CacheChoice = Pick<CostSegment, "cache" | "cacheBasis">;
 const uncached: CacheChoice = { cacheBasis: "none" };
 
 export function allocate(count: number, percent: number) {
-  if (percent === 100) return count;
-  if (percent === 0 || count === 0) return 0;
-  // Multiply the decimal share exactly before flooring so large safe counts
-  // never give a route or batch more whole requests than the supplied share.
-  const [coefficient, exponent = "0"] = String(percent).split("e");
-  const [whole, fraction = ""] = coefficient.split(".");
-  const decimalPlaces = fraction.length + 2 - Number(exponent);
-  return Number(BigInt(count) * BigInt(whole + fraction) / (BigInt(10) ** BigInt(decimalPlaces)));
+  return allocateDecimal(count, percent, "percent");
 }
 
 export function usesCache(cost: BaselineCost) {
@@ -54,15 +48,15 @@ function projectCache(ctx: Context, model: Model): Cache | Blocker {
   }
   if (cacheWrite.status === "unknown") return blocked("Cache write pricing is unknown.", true);
   if (a.cacheHitRate === undefined) return blocked("Supply a cache hit rate for matching prefixes.", true);
-  const readTokensPerRequest = Math.floor(readable * a.cacheHitRate);
+  const readTokensPerRequest = allocateDecimal(readable, a.cacheHitRate, "fraction");
   if (!readTokensPerRequest) return blocked("No expected cache reads after rounding.");
   const cache: Cache = { readTokensPerRequest, storage: a.cacheStorage };
   if (a.cacheStorage && a.cacheStorage.storedTokens < reusable) return blocked("Storage must cover the reusable prefix.", true);
   if (cacheWrite.status === "supported") {
     if (!a.cacheWriteRate || !a.cacheWriteTtlMinutes) return blocked("Supply a positive cache write frequency and a documented TTL.", true);
-    cache.writeTokensPerRequest = Math.ceil(reusable * a.cacheWriteRate);
+    cache.writeTokensPerRequest = allocateDecimal(reusable, a.cacheWriteRate, "fraction", "ceil");
     cache.writeTtlMinutes = a.cacheWriteTtlMinutes;
-    if (cache.writeTokensPerRequest + readTokensPerRequest > reusable) return blocked("Rounded writes and reads exceed the reusable prefix.", true);
+    if (cache.writeTokensPerRequest > reusable - readTokensPerRequest) return blocked("Rounded writes and reads exceed the reusable prefix.", true);
   }
   return cache;
 }

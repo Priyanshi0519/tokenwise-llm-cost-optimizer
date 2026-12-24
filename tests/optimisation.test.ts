@@ -3,6 +3,8 @@ import * as catalogue from "../src/catalogue/models";
 import { getModelByKey } from "../src/catalogue/models";
 import { meetsQualityRequirement } from "../src/catalogue/quality";
 import { calculateBaselineCost } from "../src/cost-engine";
+import { usd } from "../src/calculator/labels";
+import { allocateDecimal } from "../src/optimisation/decimal-allocation";
 import {
   classifySavings, optimisePortfolio, optimiseWorkload,
   type OptimisationAssumptions, type OptimisationPreferences, type OptimisationWorkload,
@@ -55,6 +57,75 @@ function reconcile(result: OptimisedWorkload) {
     if (plan.strategies.length) expect(meetsQualityRequirement(modelKey, taskType, qualityRequirement)).toBe(true);
   }
 }
+
+describe("financial audit regressions", () => {
+  it.each([
+    [0, 0.72, 0, 0], [1, 0, 0, 0], [1, 1, 1, 1], [1, 0.001, 0, 1],
+    [1100, 0.28, 308, 308], [1100, 0.287, 315, 316],
+    [Number.MAX_SAFE_INTEGER, 0.5, 4503599627370495, 4503599627370496],
+    [Number.MAX_SAFE_INTEGER, 1, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER],
+  ])("allocates %s tokens at share %s", (count, share, floor, ceiling) => {
+    expect(allocateDecimal(count, share, "fraction")).toBe(floor);
+    expect(allocateDecimal(count, share, "fraction", "ceil")).toBe(ceiling);
+  });
+
+  it.each([
+    [0.72, 0.28, 0, 792, 308, 584.92],
+    [0.713, 0.287, 0, 784, 316, 586.84],
+    [0.72, 0.28, 50, 792, 308, 438.69],
+  ])("prices cache shares %s and %s with %s%% batch", (cacheHitRate, cacheWriteRate, batchEligiblePercent, reads, writes, cost) => {
+    const result = run({ ...reuse, inputTokensPerRequest: 1100, batchEligiblePercent }, fixed, {
+      cacheHitRate, cacheWriteRate, cacheWriteTtlMinutes: 30, easyRequestPercent: 0,
+    });
+    expect(result.currentMonthlyCost).toBe(720);
+    expect(result.operationalMonthlyCost).toBeCloseTo(cost, 9);
+    expect(result.monthlySavings).toBeCloseTo(720 - cost, 9);
+    expect(result.annualSavings).toBeCloseTo((720 - cost) * 12, 8);
+    for (const segment of result.selectedPlan.segments) {
+      expect(segment.cache).toMatchObject({ readTokensPerRequest: reads, writeTokensPerRequest: writes });
+    }
+    reconcile(result);
+  });
+
+  it("rejects overlapping shares even when binary addition rounds their sum to one", () => {
+    expect(0.9999999999999999 + 2e-16).toBe(1);
+    expect(optimiseWorkload(sol, {}, { cacheHitRate: 0.9999999999999999, cacheWriteRate: 2e-16 }))
+      .toMatchObject({ kind: "invalid_input", issues: [{ path: ["assumptions", "cacheWriteRate"] }] });
+  });
+
+  it.each([[400_000, 50], [8_000_000, 1000]])("classifies %s priced requests with $%s in savings", (monthlyRequests, savings) => {
+    const result = optimisePortfolio([{ ...sol, monthlyRequests, inputTokensPerRequest: 70, outputTokensPerRequest: 111, batchEligiblePercent: 20 }]);
+    if (result.kind !== "success") throw new Error("Expected a complete report");
+    expect(result.totals.monthlySavings).toBeCloseTo(savings, 9);
+    expect(classifySavings(result)).toBe("standard_report");
+    expect(result.totals.conditionalCommitmentSavings).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [49.99499999999999, "low_savings_price_alert"], [49.995, "standard_report"],
+    [49.99999999999999, "standard_report"], [50.00000000000001, "standard_report"],
+    [999.9999999999999, "standard_report"], [1000.0000000000001, "standard_report"],
+    [1000.0049999999999, "standard_report"], [1000.005, "meterline_consultation"],
+    [Number.MAX_VALUE, "meterline_consultation"],
+  ])("classifies half-cent, residue and extreme values (%s)", (monthlySavings, expected) => {
+    expect(classifySavings({ kind: "success", monthlySavings })).toBe(expected);
+  });
+
+  it.each([
+    [49_994_900, "$49.99", "low_savings_price_alert"],
+    [49_995_100, "$50.00", "standard_report"],
+    [50_005_100, "$50.01", "standard_report"],
+    [999_994_900, "$999.99", "standard_report"],
+    [1_000_004_900, "$1,000.00", "standard_report"],
+    [1_000_005_100, "$1,000.01", "meterline_consultation"],
+  ])("classifies %s requests consistently with displayed savings %s", (monthlyRequests, displayed, expected) => {
+    // One Sol input token costs $2/M standard and $1/M batch.
+    const result = optimisePortfolio([{ ...sol, monthlyRequests, inputTokensPerRequest: 1, outputTokensPerRequest: 0, batchEligiblePercent: 100 }]);
+    if (result.kind !== "success") throw new Error("Expected a complete report");
+    expect(usd(result.totals.monthlySavings)).toBe(displayed);
+    expect(classifySavings(result)).toBe(expected);
+  });
+});
 
 describe("task evidence and standard comparisons", () => {
   it("selects the cheapest eligible model, using both token charges", () => {
@@ -461,7 +532,9 @@ describe("validation, portfolios and dashboard classification", () => {
     expect(classifySavings(portfolio)).toBe("incomplete");
   });
   it("returns no totals if all lines fail", () => {
-    expect(optimisePortfolio([{ ...chat, modelKey: enterprise }])).toMatchObject({ kind: "unresolved", knownTotals: null });
+    const portfolio = optimisePortfolio([{ ...chat, modelKey: enterprise }]);
+    expect(portfolio).toMatchObject({ kind: "unresolved", knownTotals: null });
+    expect(classifySavings(portfolio)).toBe("incomplete");
   });
   it("rejects empty portfolios and duplicate trimmed IDs", () => {
     expect(optimisePortfolio([]).kind).toBe("invalid_input");

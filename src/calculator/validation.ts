@@ -6,7 +6,7 @@ import {
 } from "../optimisation/types";
 import type { PortfolioWorkload } from "../optimisation";
 import { MAX_WORKLOADS, workloadControls, type CalculatorDraft, type PreferenceDraft, type WorkloadDraft } from "./draft";
-import { workloadSchema } from "../cost-engine/workload";
+import { MAX_MONTHLY_CACHE_STORAGE_HOURS, workloadSchema } from "../cost-engine/workload";
 import { hasUnreviewedIntake, reviewForWorkload } from "./provenance";
 
 type CurrentField = `current.${keyof WorkloadDraft["current"]}`;
@@ -92,7 +92,11 @@ function mapAssumptions(line: WorkloadDraft, errors: FieldErrors, controls: Retu
   const rate = (field: "cacheHitRate" | "cacheWriteRate" | "commitmentDiscount") => {
     const value = number(field, line[field], { max: 100, message: "Enter a percentage between 0 and 100." });
     if (value === undefined) return undefined;
-    const ratio = value / 100;
+    // Shift the decimal before converting to a number so cache allocation sees
+    // the entered share (for example, 33.3% becomes 0.333).
+    const [coefficient, exponent = "0"] = line[field].trim().toLowerCase().split("e");
+    const ratio = field === "commitmentDiscount" || value === 0
+      ? value / 100 : Number(`${coefficient}e${Number(exponent) - 2}`);
     if (value > 0 && ratio === 0) errors[field] = "Enter a percentage large enough to represent above zero.";
     return ratio;
   };
@@ -101,7 +105,7 @@ function mapAssumptions(line: WorkloadDraft, errors: FieldErrors, controls: Retu
     required: stores, count: true, min: 1, message: "Enter a positive whole number of stored tokens.",
   });
   const billableHours = number("cacheStorageHours", line.cacheStorageHours, {
-    required: stores, max: 744, message: "Enter a cache storage duration greater than 0 and up to 744 hours.",
+    required: stores, max: MAX_MONTHLY_CACHE_STORAGE_HOURS, message: projectedStorageHoursMessage,
   });
   const cacheWriteTtlMinutes = number("cacheWriteTtl", line.cacheWriteTtl, { count: true, message: "Select a documented cache-write TTL." });
   if (cacheWriteTtlMinutes !== undefined && !controls.projectedTtls.some(ttl => ttl === cacheWriteTtlMinutes)) {
@@ -123,10 +127,12 @@ function mapAssumptions(line: WorkloadDraft, errors: FieldErrors, controls: Retu
   for (const issue of parsed.error?.issues ?? []) {
     const path = issue.path.join(".");
     const field = issueFields[path] ?? path as Field;
-    errors[field] ??= field === "cacheStorageHours" ? "Enter a cache storage duration greater than 0 and up to 744 hours." : issue.message;
+    errors[field] ??= field === "cacheStorageHours" ? projectedStorageHoursMessage : issue.message;
   }
   return parsed.data;
 }
+
+const projectedStorageHoursMessage = `Enter a cache storage duration greater than 0 and up to ${MAX_MONTHLY_CACHE_STORAGE_HOURS} hours.`;
 
 function mapCurrent(line: WorkloadDraft, errors: FieldErrors): Workload["cache"] {
   const number = numericFields(errors);
@@ -139,7 +145,8 @@ function mapCurrent(line: WorkloadDraft, errors: FieldErrors): Workload["cache"]
     required: stores, count: true, message: "Enter the current number of stored tokens.",
   });
   const billableHours = number("current.storageHours", current.storageHours, {
-    required: stores, message: "Enter the current cache storage duration in billable hours.",
+    required: stores, max: MAX_MONTHLY_CACHE_STORAGE_HOURS,
+    message: `Enter the current cache storage duration from 0 to ${MAX_MONTHLY_CACHE_STORAGE_HOURS} billable hours.`,
   });
   if ([readTokensPerRequest, writeTokensPerRequest, writeTtlMinutes].some(value => value !== undefined) || stores) {
     // The baseline schema validates the TTL union and all token/category constraints.

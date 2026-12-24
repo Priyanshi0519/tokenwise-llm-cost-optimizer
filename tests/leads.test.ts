@@ -51,6 +51,38 @@ function post(body: unknown, dependencies: Pick<Parameters<typeof handleLead>[1]
 }
 
 describe("lead submission", () => {
+  it.each(["400000", "8000000"])("accepts the calculator's standard CTA at the computed boundary for %s requests", async monthlyRequests => {
+    const fixture = validateDraft({ ...draft, workloads: [{
+      ...draft.workloads[0], monthlyRequests, inputTokensPerRequest: "70", outputTokensPerRequest: "111",
+      batchEligiblePercent: "20",
+    }] }).submission!;
+    const { result, classification } = calculatePortfolio(fixture);
+    if (result.kind !== "success" || classification === "incomplete") throw new Error("Expected a complete report");
+    expect(classification).toBe("standard_report");
+    const body = {
+      idempotencyId: randomUUID(),
+      contact: { ...contact, intent: intentByClassification[classification] },
+      reviewed: await reviewedReport(projectPublicReport(result)),
+      portfolio: portfolioForSubmission(fixture),
+    };
+    const save = vi.fn<SaveLead>().mockResolvedValue(saved);
+    expect((await post(body, { limit: async () => 0, save })).status).toBe(200);
+    expect(save).toHaveBeenCalledOnce();
+    expect((await post({ ...body, contact: { ...contact, intent: "price_alert", alertConsent: true } },
+      { limit: async () => 0, save })).status).toBe(409);
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it.each([744.01, 745, 7440, -1])("rejects %s storage hours before persistence", async billableHours => {
+    const body = await payload();
+    body.portfolio.workloads[0] = {
+      ...body.portfolio.workloads[0], modelKey: "google:gemini-3.5-flash-lite",
+      cache: { storage: { storedTokens: 1_000_000, billableHours } },
+    };
+    const save = vi.fn<SaveLead>();
+    expect((await post(body, { limit: async () => 0, save })).status).toBe(400);
+    expect(save).not.toHaveBeenCalled();
+  });
   it.each([
     ["1000", "price_alert", true], ["1000000", "consultation", false],
   ] as const)("passes the validated %s-request CTA intent and consent to the persistence layer", async (monthlyRequests, intent, alertConsent) => {
@@ -130,7 +162,7 @@ describe("lead submission", () => {
     ["negative requests", (p: Awaited<ReturnType<typeof payload>>) => ({ ...p, portfolio: { ...p.portfolio, workloads: [{ ...p.portfolio.workloads[0], monthlyRequests: -1 }] } }), 400],
     ["21 workloads", (p: Awaited<ReturnType<typeof payload>>) => ({ ...p, portfolio: { ...p.portfolio, workloads: Array(21).fill(p.portfolio.workloads[0]) } }), 400],
     ["catalogue mismatch", (p: Awaited<ReturnType<typeof payload>>) => ({ ...p, reviewed: { ...p.reviewed, catalogueAsOf: "2000-01-01" } }), 409],
-    ["calculation version mismatch", (p: Awaited<ReturnType<typeof payload>>) => ({ ...p, reviewed: { ...p.reviewed, calculationVersion: 2 } }), 409],
+    ["calculation version mismatch", (p: Awaited<ReturnType<typeof payload>>) => ({ ...p, reviewed: { ...p.reviewed, calculationVersion: p.reviewed.calculationVersion - 1 } }), 409],
     ["review digest mismatch", (p: Awaited<ReturnType<typeof payload>>) => ({ ...p, reviewed: { ...p.reviewed, digest: "0".repeat(64) } }), 409],
     ["intent mismatch", (p: Awaited<ReturnType<typeof payload>>) => ({ ...p, contact: { ...p.contact, intent: "consultation" } }), 409],
   ] as const)("rejects %s without persisting", async (_label, mutate, status) => {

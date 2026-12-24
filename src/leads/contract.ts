@@ -8,7 +8,7 @@ import type { PortfolioWorkload } from "@/optimisation";
 import type { PublicReport } from "./public-report";
 
 // Bump when calculation semantics or the reviewed report contract change.
-export const calculationVersion = 1;
+export const calculationVersion = 2;
 export const maxLeadBodyBytes = 48 * 1024;
 export const intentSchema = z.enum(["report", "price_alert", "consultation"]);
 export type LeadIntent = z.infer<typeof intentSchema>;
@@ -45,15 +45,9 @@ export const contactSchema = z.strictObject({ ...contactFields, intent: intentSc
 });
 export type LeadContact = z.output<typeof contactSchema>;
 
-const { schedule, cache } = optimisationWorkloadSchema.shape;
-const cacheStorage = cache.unwrap().shape.storage.unwrap();
+const { schedule } = optimisationWorkloadSchema.shape;
 const wireWorkload = z.strictObject({
   ...optimisationWorkloadSchema.omit({ id: true, schedule: true }).shape,
-  cache: cache.unwrap().extend({
-    storage: cacheStorage.extend({
-      billableHours: z.number().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
-    }).optional(),
-  }).optional(),
   schedule: z.strictObject({
     ...schedule.unwrap().shape, scheduledAt: z.iso.datetime({ precision: 3 }),
   }).optional(),

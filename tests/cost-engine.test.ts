@@ -282,6 +282,18 @@ describe("cache and storage billing", () => {
       .toBe(0);
   });
 
+  it.each([0, 2.25, 743.99, 744])("prices %s monthly hours for one million stored tokens", billableHours => {
+    const cache = { storage: { storedTokens: 1_000_000, billableHours } };
+    expect(success(calculateBaselineCost({ ...flashLite, cache })).cacheStorageCost).toBe(billableHours);
+  });
+
+  it.each([744.01, 745, 7440, -1, Infinity, NaN])("rejects invalid monthly storage hours (%s)", billableHours => {
+    const cache = { storage: { storedTokens: 1_000_000, billableHours } };
+    expect(calculateBaselineCost({ ...flashLite, cache })).toMatchObject({
+      kind: "invalid_input", issues: [{ path: ["cache", "storage", "billableHours"] }],
+    });
+  });
+
   it("rejects invalid storage duration and protects against overflow", () => {
     expect(calculateBaselineCost({ ...flashLite, cache: { storage: { storedTokens: 1, billableHours: -1 } } }).kind)
       .toBe("invalid_input");

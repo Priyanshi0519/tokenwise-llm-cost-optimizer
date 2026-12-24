@@ -4,6 +4,10 @@ import { qualityRequirementSchema } from "../catalogue/quality";
 import { cacheWriteTtlSchema, modelKeySchema, taskTypeSchema } from "../catalogue/schemas";
 
 const count = z.int().nonnegative();
+export const MAX_MONTHLY_CACHE_STORAGE_HOURS = 744;
+export const monthlyCacheStorageHours = z.number().nonnegative().max(MAX_MONTHLY_CACHE_STORAGE_HOURS, {
+  error: `Monthly cache storage cannot exceed ${MAX_MONTHLY_CACHE_STORAGE_HOURS} billable hours.`,
+});
 
 /** Check published token limits when one or both per-request counts are known. */
 export function modelTokenLimitIssues(model: NonNullable<ReturnType<typeof getModelByKey>>, input?: number, output?: number) {
@@ -42,7 +46,7 @@ export const workloadSchema = z.strictObject({
     /** Presence declares explicit storage. Duration covers this billing month. */
     storage: z.strictObject({
       storedTokens: count.optional(),
-      billableHours: z.number().nonnegative().optional(),
+      billableHours: monthlyCacheStorageHours.optional(),
     }).optional(),
   }).optional(),
   schedule: z.strictObject({

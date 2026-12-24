@@ -124,6 +124,18 @@ offline test suite, the production build and `git diff --check` passed.
    manual entry. Stop after the one submission and leave the quota ledger intact.
 4. Stop the dev server and close the PowerShell session to discard the temporary flag.
 
+## Financial correctness regressions
+
+- `optimisation.test.ts` verifies the 1,100-token cache reproduction, complementary decimal shares,
+  floor and ceiling rounding at zero, one token and the safe integer limit, and rejection of
+  overlapping shares. The cache and batch scenario also checks that attribution reconciles.
+- `cost-engine.test.ts` and `calculator.test.ts` check monthly storage boundaries, fractional hours
+  and invalid numeric values. Restored drafts preserve an invalid entry for correction while blocking
+  calculation. `leads.test.ts` rejects over-limit storage before persistence.
+- `optimisation.test.ts` exercises calculated $50 and $1,000 savings, floating-point residue, half-cent
+  ties, extreme values and incomplete portfolios. `leads.test.ts` verifies that the server accepts
+  the calculator's CTA intent at both calculated thresholds.
+
 ## Pricing and quality catalogue audit
 
 Prompt 13A regressions cover the Gemini 4 default output and unified context boundaries, the trailing

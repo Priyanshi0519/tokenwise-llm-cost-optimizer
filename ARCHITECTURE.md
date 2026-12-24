@@ -1,3 +1,23 @@
+# Financial calculation rules
+
+Request allocation and reusable-prefix sizing use exact decimal multiplication with integer arithmetic.
+Batch and easy-route counts round down, and the remaining requests stay in their original partition.
+Projected cache reads round down and separately billed writes round up. Cache hit and write shares
+must be disjoint and the allocated tokens must fit the reusable prefix.
+
+Current cache storage accepts zero through 744 billable hours per month, including fractional hours.
+Projected storage requires a positive duration with the same upper limit. A restored draft keeps
+its entered values so the calculator can identify and block an invalid duration until it is corrected.
+The lead request schema applies the same limit before server recomputation and persistence.
+
+CTA classification uses the operational monthly savings as displayed to the nearest USD cent.
+Below $50.00 triggers the price alert, $50.00 through $1,000.00 triggers the standard report, and
+above $1,000.00 triggers the consultation-interest form. The client and lead endpoint use the same
+classifier. Candidate costs, strategy attribution and annual savings retain calculation precision.
+Incomplete portfolios keep their incomplete classification. Conditional savings stay outside CTA
+classification. Calculation version 2 requires results reviewed under earlier rules to be recalculated
+before submission. Historical public reports retain their existing schema.
+
 # AI intake security
 
 ## Scope and trust

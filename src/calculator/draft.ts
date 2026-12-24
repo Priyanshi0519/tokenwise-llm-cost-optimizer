@@ -276,6 +276,14 @@ export function workloadControls(line: WorkloadDraft, preferences: PreferenceDra
 const choice = (value?: boolean) => value === undefined ? "" : value ? "yes" : "no";
 const raw = (value?: number) => value === undefined ? "" : String(value);
 const percent = (value?: number) => value === undefined ? "" : String(Number((100 * value).toPrecision(15)));
+function cachePercent(value?: number) {
+  if (value === undefined) return "";
+  const [coefficient, exponent = "0"] = String(value).split("e");
+  const exact = `${coefficient}e${Number(exponent) + 2}`;
+  const display = String(Number(exact));
+  const [displayCoefficient, displayExponent = "0"] = display.split("e");
+  return Number(`${displayCoefficient}e${Number(displayExponent) - 2}`) === value ? display : exact;
+}
 
 /** Populate the same editable form from a validated engine workload or future intake. */
 export function draftFromWorkload(input: PortfolioWorkload, name: string): WorkloadDraft {
@@ -297,7 +305,7 @@ export function draftFromWorkload(input: PortfolioWorkload, name: string): Workl
     },
     scheduledAt: schedule?.scheduledAt.toISOString().replace(/(?::00\.000|\.000)Z$/, "").replace(/Z$/, "") ?? "",
     isChinesePublicHoliday: choice(schedule?.isChinesePublicHoliday),
-    cacheHitRate: percent(a?.cacheHitRate), cacheWriteRate: percent(a?.cacheWriteRate),
+    cacheHitRate: cachePercent(a?.cacheHitRate), cacheWriteRate: cachePercent(a?.cacheWriteRate),
     geminiCachePattern: a?.geminiCachePattern,
     cacheWriteTtl: raw(a?.cacheWriteTtlMinutes), cacheStoredTokens: raw(a?.cacheStorage?.storedTokens),
     cacheStorageHours: raw(a?.cacheStorage?.billableHours), easyRequestPercent: raw(a?.easyRequestPercent),

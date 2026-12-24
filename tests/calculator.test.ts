@@ -187,6 +187,42 @@ describe("calculator validation and mapping", () => {
     expect(draftFromWorkload(input, "Restored").scheduledAt).toBe("2026-12-21T07:30");
   });
 
+  it.each(["0", "2.25", "743.99", "744"])("accepts %s current storage hours after draft restoration", storageHours => {
+    const form = exampleDraft();
+    const restored = readDraft(serialiseDraft(patchLine(form, {
+      providerId: "google", modelKey: "google:gemini-3.5-flash-lite",
+      current: { ...form.workloads[0].current, storedTokens: "1000000", storageHours },
+    })))!;
+    expect(submission(restored).workloads[0].cache?.storage?.billableHours).toBe(Number(storageHours));
+  });
+
+  it.each(["744.01", "745", "7440", "-1", "Infinity", "NaN"])("keeps invalid restored storage value %s editable and blocks calculation", storageHours => {
+    const form = exampleDraft();
+    const restored = readDraft(serialiseDraft(patchLine(form, {
+      providerId: "google", modelKey: "google:gemini-3.5-flash-lite",
+      current: { ...form.workloads[0].current, storedTokens: "1000000", storageHours },
+    })))!;
+    expect(restored.workloads[0].current.storageHours).toBe(storageHours);
+    const evaluated = validateDraft(restored);
+    expect(evaluated.submission).toBeNull();
+    expect(evaluated.lines[0].errors["current.storageHours"]).toContain("744");
+  });
+
+  it("converts cache percentages without a binary division before the allocation", () => {
+    const form = patchLine(exampleDraft(), {
+      inputTokensPerRequest: "1100", repeatedPrefixPercent: "100", batchEligiblePercent: "0",
+      cacheHitRate: "71.3", cacheWriteRate: "2.87e1", cacheWriteTtl: "30",
+    });
+    const input = submission(form);
+    expect(input.workloads[0].assumptions).toMatchObject({ cacheHitRate: 0.713, cacheWriteRate: 0.287 });
+    const { result } = calculatePortfolio(input);
+    expect(result).toMatchObject({ kind: "success", workloads: [{ selectedPlan: { segments: [
+      { cache: { readTokensPerRequest: 784, writeTokensPerRequest: 316 } },
+    ] } }] });
+    expect(submission(patchLine(form, draftFromWorkload(input.workloads[0], "Restored"))).workloads[0].assumptions)
+      .toEqual(input.workloads[0].assumptions);
+  });
+
   it("maps proposed and existing storage independently and requires both fields when storage is declared", () => {
     const form = patchLine(exampleDraft(), {
       providerId: "google", modelKey: "google:gemini-3.5-flash-lite", cacheStoredTokens: "3000",
