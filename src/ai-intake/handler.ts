@@ -1,9 +1,10 @@
 import { intakeMessages, MAX_REQUEST_BYTES, type IntakeErrorCode } from "./contract";
 import { BodyTooLarge, readBoundedJson } from "./http-body";
-import { normaliseExtraction } from "./normalisation";
+import { normaliseExtractionResult } from "./normalisation";
 import { GROQ_MODEL, prepareGroqRequest, type GroqConfig, type PreparedGroqRequest, type ProviderResult } from "./providers/groq";
 import { extractionSchema, requestSchema } from "./schema";
 import type { IntakeSecurity } from "./security";
+import { diagnoseSchema, type ValidationDiagnostic } from "./validation-diagnostics";
 import { securityEvent, SettlementUnavailable, type Denial } from "../security/guard";
 
 export function readGroqConfig(env: Record<string, string | undefined>) {
@@ -75,7 +76,7 @@ export function createIntakeHandler(deps: Dependencies) {
 
       const reservationId = reservation.id;
       let provider: ProviderResult | undefined;
-      function diagnose(stage: string, category: string, beforeDispatch = false) {
+      function diagnose(stage: string, category: string, options?: { beforeDispatch?: boolean; validation?: ValidationDiagnostic }) {
         const details = provider && "failure" in provider ? provider.failure : undefined;
         console.warn(JSON.stringify({
           event: "ai_intake_diagnostic", id: reservationId, timestamp: new Date().toISOString(),
@@ -84,14 +85,15 @@ export function createIntakeHandler(deps: Dependencies) {
           providerErrorCode: details?.providerErrorCode, providerErrorType: details?.providerErrorType,
           rejectedParameter: details?.rejectedParameter, schemaConstraint: details?.schemaConstraint,
           transportCode: details?.transportCode,
-          dispatched: beforeDispatch ? false : provider?.response ? true : null,
+          validation: options?.validation,
+          dispatched: options?.beforeDispatch ? false : provider?.response ? true : null,
           usageAvailable: provider?.usage != null,
         }));
       }
       if (request.signal.aborted) {
-        diagnose("pre_dispatch", "request_cancelled", true);
+        diagnose("pre_dispatch", "request_cancelled", { beforeDispatch: true });
         try { await reservation.cancel(); } catch {
-          diagnose("settlement", "redis_settlement_failure", true);
+          diagnose("settlement", "redis_settlement_failure", { beforeDispatch: true });
           return unavailable();
         }
         return failure("provider_unavailable");
@@ -104,7 +106,9 @@ export function createIntakeHandler(deps: Dependencies) {
         diagnose("transport", "adapter_failure");
       }
       if (provider && provider.kind !== "success") {
-        diagnose(provider.failure?.stage ?? "provider_response", provider.failure?.category ?? provider.kind);
+        diagnose(provider.failure?.stage ?? "provider_response", provider.failure?.category ?? provider.kind, {
+          validation: provider.failure?.validation,
+        });
       }
       try {
         const state = await reservation.reconcile(provider?.usage ?? null);
@@ -128,12 +132,16 @@ export function createIntakeHandler(deps: Dependencies) {
         default: return failure("invalid_extraction");
       }
 
-      const extraction = extractionSchema.safeParse(provider.extraction).data;
-      if (!extraction) return failure("invalid_extraction");
-      if (!extraction.workloads.length) return failure("no_workloads_found");
-      const draft = normaliseExtraction(extraction, description);
-      if (!draft) return failure("invalid_extraction");
-      return Response.json({ ok: true, draft }, { headers: { "Cache-Control": "no-store" } });
+      const invalidOutput = (validation: ValidationDiagnostic) => {
+        diagnose("output_validation", "invalid_output", { validation });
+        return failure("invalid_extraction");
+      };
+      const extraction = extractionSchema.safeParse(provider.extraction);
+      if (!extraction.success) return invalidOutput(diagnoseSchema("extraction", extraction.error, provider.extraction));
+      if (!extraction.data.workloads.length) return failure("no_workloads_found");
+      const draft = normaliseExtractionResult(extraction.data, description);
+      if (!draft.ok) return invalidOutput(draft.validation);
+      return Response.json({ ok: true, draft: draft.data }, { headers: { "Cache-Control": "no-store" } });
     } catch {
       return failure("internal_error");
     }

@@ -12,7 +12,7 @@ the route types locally.
 
 The workflow sets `AI_INTAKE_ENABLED=false`, `EMAIL_ENABLED=false`, and
 `TOKENWISE_FREE_REDIS_SMOKE=0`. The ordinary suite uses fixtures and mocks and should report
-609 passing tests with one opt-in Upstash test skipped. The workflow needs no provider secrets
+634 passing tests with one opt-in Upstash test skipped. The workflow needs no provider secrets
 and performs no deployment. A newer run for the same Git ref cancels the superseded run.
 
 After the workflow is pushed, open the repository’s **Actions** tab, select **CI**, and open
@@ -24,7 +24,7 @@ the **Lint, typecheck, test and build** job is green. On a pull request, the sam
 
 | Evidence | Result |
 | --- | --- |
-| Offline automated tests | Prompt 13C passed 609 tests, including the 605 from Prompt 13A. The opt-in live Redis case was skipped in the offline run. |
+| Offline automated tests | Prompt 14B passed 634 tests, including the 616 from Prompt 14A. The opt-in live Redis case was skipped. |
 | Mocked provider tests | Groq extraction and failures, Supabase RPC responses, and Brevo delivery outcomes were tested with fixtures. Redis scripts also run against an in-memory simulator. |
 | Local production build | Earlier local browser checks used a production build with mocked upstreams for report saves and sharing. Prompt 13 served and inspected five 1200 × 630 previews from local fixture data. |
 | Isolated PostgreSQL | Prompt 12 applied both migrations and exercised database permissions, historical lookup, submission replay and delivery claims in PGlite. |
@@ -32,8 +32,82 @@ the **Lint, typecheck, test and build** job is green. On a pull request, the sam
 | User-confirmed live Supabase | The owner applied both migrations and confirmed the public report smoke test and browser retrieval. |
 | User-confirmed live Brevo | The owner confirmed receipt of a report email and a Supabase delivery state of `accepted`. |
 | User-confirmed local Open Graph | The owner confirmed local image verification. External social crawler previews remain unverified. |
-| Live Groq | A prior request returned HTTP 400. Successful live extraction remains unverified and intake stays disabled. |
+| Live Groq | The strict-schema request returned HTTP 400. The later JSON Object Mode request returned HTTP 200 and reconciled usage, then the app returned HTTP 422. A live editable draft remains unverified. |
 | Production deployment | Pending. Local production builds do not exercise the final public origin. |
+
+## Prompt 14A Groq compatibility
+
+The December 24 live diagnostic reported `stage=provider_http`, `category=invalid_schema`,
+`providerStatus=400`, `providerErrorType=invalid_request_error`,
+`rejectedParameter=response_format`, `schemaConstraint=additionalProperties`,
+`dispatched=true` and `usageAvailable=false`. Redis had admitted the request and reserved
+its full monetary hold. The app returned HTTP 502 with the manual fallback.
+
+The pre-change mock fetch captured all six serialized object nodes with complete `required`
+arrays and `additionalProperties: false`. The diagnostic did not identify a failing JSON
+path. The nested workload-name union was inspected, and its role in the rejection remains
+unconfirmed. The adapter now uses Groq JSON Object Mode, which checks JSON syntax. Strict
+Zod validation and source validation still run on the server. See the
+[request audit and exact response format](PROMPTS.md#prompt-14a-schema-compatibility).
+
+The mocked adapter asserts the exact outbound body, rejects malformed JSON and incomplete or
+extra-key responses, preserves reported usage on rejection and makes one fetch. The operational
+test pins the 3,108-token support estimate and the separate 22,672-microdollar hold.
+`npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `git diff --check`
+passed. This run made no live Groq, Redis or Supabase calls.
+
+### One controlled live verification
+
+1. Confirm the existing Groq and Redis accounts are on the configured free plans and have
+   available quota. In a fresh local PowerShell session, set the process-only flag with
+   `$env:AI_INTAKE_ENABLED="true"` and run `npm.cmd run dev`. Use the existing server-side
+   credentials and ledger.
+2. Open **Calculator → AI-assisted** and submit this fictional workload once.
+   > Code review uses Anthropic Claude Sonnet 5.5. It handles 8k weekly requests, each averaging 3500 input tokens and 700 output tokens. Must stay frontier.
+3. Verify an HTTP 200 from `POST /api/ai-intake` and an editable draft with Claude Sonnet 5.5,
+   34,286 estimated monthly requests converted from 8,000 weekly, and 3,500 input and 700
+   output tokens per request. Confirm calculation still requires review. Match the sanitized
+   `admitted` and settlement events by reservation ID. If the request fails or receives a quota
+   denial, capture the sanitized status and diagnostic if available, then use manual entry.
+   Keep the quota ledger intact and stop after that submission.
+4. Stop the dev server and close the PowerShell session to discard the temporary flag.
+
+## Prompt 14B output validation
+
+The controlled JSON Object Mode request reached Groq and returned HTTP 200 with usage.
+The app logged `output_validation / invalid_output`, reconciled the reservation from
+22,672 to 181 microdollars, and returned HTTP 422. The previous completion was unavailable,
+so the exact failed check is unknown. The updated prompt spells out nested shapes, limits,
+numeric quote strings, enum mapping and nulls with a synthetic example. See
+[Prompt 14B output validation](PROMPTS.md#prompt-14b-output-validation).
+
+The mocked Groq adapter and simulated Redis ledger exercise the exact controlled description
+through the production intake path. The expected draft has OpenAI GPT-6.2 Sol, 10,000 monthly
+requests, 1,000 input and 200 output tokens per request, chat and good-enough quality.
+Name and task are marked inferred. Cache reads, hit rate and routing share stay missing.
+Prefix and batch eligibility default to 0%, processing defaults to standard, and review stays
+pending. The exact serialized request estimates 1,257 input tokens plus 2,048 generation tokens.
+
+Invalid fixtures cover malformed JSON and choices, incomplete fields, extra nested keys, wrong types,
+unsupported task and quality enums, invalid numeric quotes and bounds, ungrounded evidence,
+invalid provenance, invalid overflow and truncation. Tests pin server-only issue paths and codes,
+verify the five-issue limit, check that private text stays out of public responses and logs,
+and verify settlement of reported usage for rejected output. Lint, typecheck, the full
+offline test suite, the production build and `git diff --check` passed.
+
+### One controlled Prompt 14B verification
+
+1. Confirm the existing free-plan configuration has quota. In a fresh local PowerShell session,
+   set the process-only flag with `$env:AI_INTAKE_ENABLED="true"` and start `npm.cmd run dev`.
+   Use the existing server-side credentials and quota ledger.
+2. Open **Calculator → AI-assisted** and submit the same fictional description once.
+   > We use OpenAI GPT-6.2 Sol for a customer support chatbot. We make 10,000 requests per month with 1,000 input tokens and 200 output tokens per request. Good enough quality is fine.
+3. Verify HTTP 200 from `POST /api/ai-intake` and compare the editable draft and review status
+   with the expected result above. Match the sanitized admission and settlement events by reservation
+   ID. On HTTP 422, record only the sanitized diagnostic with its `validation.phase`,
+   `validation.reason`, and issue paths and codes. On a denial, record its sanitized status and use
+   manual entry. Stop after the one submission and leave the quota ledger intact.
+4. Stop the dev server and close the PowerShell session to discard the temporary flag.
 
 ## Pricing and quality catalogue audit
 

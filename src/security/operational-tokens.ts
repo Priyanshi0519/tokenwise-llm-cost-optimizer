@@ -10,7 +10,7 @@ export type OperationalTokenEstimate = {
 };
 
 // Server-side heuristic calibrated against the offline Harmony fixtures. The
-// exact wire body includes both messages, their roles, and the complete schema.
+// exact wire body includes both messages, their roles, and the response format.
 // Groq's hosted rendering and quota accounting may differ from this estimate.
 export function estimateOperationalTokens(request: PreparedGroqRequest): OperationalTokenEstimate {
   let quarterTokens = 0;

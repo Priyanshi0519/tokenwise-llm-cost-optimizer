@@ -33,6 +33,18 @@ export function wireWorkload(overrides: Partial<WireExtraction["workloads"][numb
   };
 }
 
+export const controlledSupportDescription = "We use OpenAI GPT-6.2 Sol for a customer support chatbot. We make 10,000 requests per month with 1,000 input tokens and 200 output tokens per request. Good enough quality is fine.";
+export const controlledSupportWorkload = wireWorkload({
+  name: { value: "Customer support chatbot", quote: "customer support chatbot" },
+  requests: "10,000 requests per month",
+  input: "1,000 input tokens",
+  output: "200 output tokens",
+  task: { value: "chat", quote: "customer support chatbot", inferred: true },
+  quality: { value: "good_enough_is_fine", quote: "Good enough quality is fine" },
+  prefix: null,
+  batch: null,
+});
+
 const code = "Code review uses Anthropic Claude Sonnet 5.5. It handles 8k weekly requests, each averaging 3500 input tokens and 700 output tokens. Must stay frontier.";
 const unicode = "多言語サポート 💬 uses Groq openai/gpt-oss-20b for chat. It handles 500 daily requests, averaging 1k input and 200 output tokens per request. العملاء يطرحون أسئلة.";
 const missingDescription = "A small assistant summarises meeting notes using GPT-6.2 Sol. We don't track request volume or token usage.";

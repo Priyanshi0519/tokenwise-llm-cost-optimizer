@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { normaliseExtraction } from "../src/ai-intake/normalisation";
 import { resolveIntakeModel } from "../src/ai-intake/model-resolution";
 import { extractionSchema, type ExtractedWorkload } from "../src/ai-intake/schema";
-import { extractionJsonSchema } from "../src/ai-intake/wire";
+import { wireSchema } from "../src/ai-intake/wire";
 import {
   addWorkload, defaultDraft, editWorkload, exampleDraft, MAX_WORKLOADS, readDraft, removeWorkload, replaceWithIntake,
   saveBrowserDraft, selectModel, serialiseDraft,
@@ -43,7 +44,7 @@ describe("structured extraction", () => {
     expect(extractionSchema.safeParse({ workloads: [{ ...workload(), ...patch }] }).success).toBe(false);
   });
 
-  it("enforces the workload limit and exposes closed, fully required provider objects", () => {
+  it("enforces the workload limit and keeps compact server objects closed and fully required", () => {
     expect(extractionSchema.safeParse({ workloads: Array.from({ length: MAX_WORKLOADS + 1 }, () => workload()) }).success).toBe(false);
     const inspect = (node: unknown) => {
       if (Array.isArray(node)) node.forEach(inspect);
@@ -54,7 +55,7 @@ describe("structured extraction", () => {
         Object.values(node).forEach(inspect);
       }
     };
-    inspect(extractionJsonSchema);
+    inspect(z.toJSONSchema(wireSchema));
   });
 
   it("checks source evidence, rejects numeric invention, and keeps exact zeros", () => {

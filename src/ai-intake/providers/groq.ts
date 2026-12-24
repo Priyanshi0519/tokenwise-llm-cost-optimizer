@@ -3,7 +3,8 @@ import { readBoundedJson } from "../http-body";
 import { expandExtraction } from "../normalisation";
 import { intakeSystemPrompt, intakeUserMessage } from "../prompt";
 import type { Extraction } from "../schema";
-import { extractionJsonSchema, wireSchema } from "../wire";
+import { diagnoseSchema, validationFailure, type ValidationDiagnostic } from "../validation-diagnostics";
+import { wireSchema } from "../wire";
 
 export const GROQ_MODEL = "openai/gpt-oss-20b";
 const endpoint = "https://api.groq.com/openai/v1/chat/completions";
@@ -23,7 +24,7 @@ export function prepareGroqRequest(model: typeof GROQ_MODEL, description: string
     ],
     max_completion_tokens: MAX_COMPLETION_TOKENS,
     reasoning_effort: "low", include_reasoning: false,
-    response_format: { type: "json_schema", json_schema: { name: "tokenwise_workload_intake", strict: true, schema: extractionJsonSchema } },
+    response_format: { type: "json_object" },
   };
   return Object.freeze({
     body: JSON.stringify(payload),
@@ -39,7 +40,11 @@ export type PreparedGroqRequest = ReturnType<typeof prepareGroqRequest>;
 const providerId = z.string().regex(/^req_[a-zA-Z0-9]{8,64}$/);
 const groqMetadata = z.object({ id: providerId.optional().catch(undefined) }).optional().catch(undefined);
 const envelopeSchema = z.object({ usage: z.unknown().optional(), choices: z.unknown().optional(), x_groq: groqMetadata });
-const metadataSchema = z.object({ finish_reason: z.string().optional(), message: z.object({ refusal: z.unknown().optional() }).nullish() });
+const choicesSchema = z.object({ choices: z.array(z.unknown()).min(1) });
+const metadataSchema = z.object({
+  finish_reason: z.string().optional(),
+  message: z.object({ refusal: z.unknown().optional() }).nullish().catch(undefined),
+});
 const choiceSchema = z.object({
   finish_reason: z.string(),
   message: z.object({ content: z.string().trim().min(1) }),
@@ -56,6 +61,7 @@ type ProviderFailure = {
   rejectedParameter?: string;
   schemaConstraint?: string;
   transportCode?: string;
+  validation?: ValidationDiagnostic;
 };
 export type ProviderResult = ({ usage: unknown; response?: ProviderResponse } & (
   { kind: "success"; extraction: Extraction } |
@@ -137,8 +143,9 @@ export async function extractWithGroq(config: GroqConfig, request: PreparedGroqR
   const combined = AbortSignal.any([signal, timeout.signal]);
   let usage: unknown = null;
   let received: ProviderResponse | undefined;
-  const fail = (kind: Failure, stage: ProviderFailure["stage"], transportCode?: string): ProviderResult =>
-    ({ kind, usage, response: received, failure: { stage, category: kind, transportCode } });
+  const fail = (kind: Failure, stage: ProviderFailure["stage"],
+    details?: Pick<ProviderFailure, "transportCode" | "validation">): ProviderResult =>
+    ({ kind, usage, response: received, failure: { stage, category: kind, ...details } });
   try {
     const response = await fetcher(endpoint, {
       method: "POST", cache: "no-store", redirect: "error", signal: combined,
@@ -160,35 +167,58 @@ export async function extractWithGroq(config: GroqConfig, request: PreparedGroqR
       body = await readBoundedJson(response, MAX_PROVIDER_BYTES);
     } catch (error) {
       if (combined.aborted) throw error;
-      return fail("invalid_json", "response_parse");
+      return fail("invalid_json", "response_parse", {
+        validation: validationFailure("provider_body", error instanceof SyntaxError ? "json_parse_failure" : "other_contract_violation"),
+      });
     }
-    const envelope = envelopeSchema.safeParse(body).data;
-    received.providerRequestId ??= envelope?.x_groq?.id;
-    usage = envelope?.usage ?? null;
-    const choice: unknown = Array.isArray(envelope?.choices) ? envelope.choices[0] : null;
+    const envelope = envelopeSchema.safeParse(body);
+    if (!envelope.success) return fail("missing_content", "response_parse", {
+      validation: diagnoseSchema("provider_body", envelope.error, body),
+    });
+    received.providerRequestId ??= envelope.data.x_groq?.id;
+    usage = envelope.data.usage ?? null;
+    const choices = choicesSchema.safeParse(envelope.data);
+    if (!choices.success) return fail("missing_content", "response_parse", {
+      validation: diagnoseSchema("provider_body", choices.error, envelope.data),
+    });
+    const [choice] = choices.data.choices;
     const metadata = metadataSchema.safeParse(choice).data;
-    if (metadata?.finish_reason === "length") return fail("truncated", "output_validation");
+    if (metadata?.finish_reason === "length") return fail("truncated", "output_validation", {
+      validation: validationFailure("completion", "truncated_response", ["finish_reason"]),
+    });
     if (metadata?.message?.refusal || metadata?.finish_reason === "content_filter") return fail("refusal", "output_validation");
-    const parsed = choiceSchema.safeParse(choice).data;
-    if (!parsed) return fail("missing_content", "response_parse");
-    if (parsed.finish_reason !== "stop") return fail("invalid_output", "output_validation");
+    const parsed = choiceSchema.safeParse(choice);
+    if (!parsed.success) return fail("missing_content", "response_parse", {
+      validation: diagnoseSchema("completion", parsed.error, choice),
+    });
+    if (parsed.data.finish_reason !== "stop") return fail("invalid_output", "output_validation", {
+      validation: validationFailure("completion", "other_contract_violation", ["finish_reason"]),
+    });
     let content: unknown;
     try {
-      content = JSON.parse(parsed.message.content);
+      content = JSON.parse(parsed.data.message.content);
     } catch {
-      return fail("invalid_json", "response_parse");
+      return fail("invalid_json", "response_parse", {
+        validation: validationFailure("completion", "json_parse_failure", ["message", "content"]),
+      });
     }
     const wire = wireSchema.safeParse(content);
     if (!wire.success) {
       const oversized = wire.error.issues.some(issue => issue.code === "too_big" && issue.path[0] === "workloads" && issue.path.length === 1);
-      return fail(oversized ? "too_many_workloads" : "invalid_output", "output_validation");
+      return fail(oversized ? "too_many_workloads" : "invalid_output", "output_validation", {
+        validation: diagnoseSchema("wire", wire.error, content),
+      });
     }
-    if (wire.data.overflow) return fail("too_many_workloads", "output_validation");
+    if (wire.data.overflow) return fail("too_many_workloads", "output_validation", {
+      validation: validationFailure("wire", "other_contract_violation", ["overflow"]),
+    });
     const extraction = expandExtraction(wire.data);
-    return extraction ? { kind: "success", extraction, usage, response: received } : fail("invalid_output", "output_validation");
+    return extraction.ok ? { kind: "success", extraction: extraction.data, usage, response: received } :
+      fail("invalid_output", "output_validation", { validation: extraction.validation });
   } catch (error) {
-    return fail(timeout.signal.aborted ? "timeout" : "network", "transport",
-      transportError.safeParse(error).data?.cause.code);
+    return fail(timeout.signal.aborted ? "timeout" : "network", "transport", {
+      transportCode: transportError.safeParse(error).data?.cause.code,
+    });
   } finally {
     clearTimeout(timer);
   }

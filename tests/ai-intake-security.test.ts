@@ -4,7 +4,7 @@ import { GROQ_MODEL, prepareGroqRequest } from "../src/ai-intake/providers/groq"
 import { estimateOperationalTokens } from "../src/security/operational-tokens";
 import { admissionScript, ingressScript, settlementScript } from "../src/security/scripts";
 import { fakeRedis } from "./fixtures/redis";
-import { description, representativeDescriptions, wireWorkload } from "./fixtures/ai-intake";
+import { controlledSupportDescription, controlledSupportWorkload, description, representativeDescriptions, wireWorkload } from "./fixtures/ai-intake";
 import { securityEnv } from "./fixtures/security";
 
 vi.mock("server-only", () => ({}));
@@ -280,6 +280,124 @@ it("distinguishes malformed completion JSON from missing or invalid usage", asyn
   expect((await request()).status).toBe(200);
   expect(events()).toContainEqual(expect.objectContaining({ stage: "usage_parse", category: "invalid_usage", dispatched: true, usageAvailable: true }));
   expect(groq).toHaveBeenCalledTimes(3);
+});
+
+it("returns an unreviewed draft for the exact controlled customer-support description", async () => {
+  groq.mockResolvedValueOnce(output(usage, JSON.stringify({ overflow: false, workloads: [controlledSupportWorkload] })));
+  const response = await request(JSON.stringify({ description: controlledSupportDescription }));
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body).toMatchObject({ ok: true, draft: { workloads: [{
+    name: "Customer support chatbot", providerId: "openai", modelKey: "openai:gpt-6.2-sol", monthlyRequests: "10000",
+    inputTokensPerRequest: "1000", outputTokensPerRequest: "200", taskType: "chat", qualityRequirement: "good_enough_is_fine",
+    repeatedPrefixPercent: "0", batchEligiblePercent: "0", current: { processingMode: "standard", readTokens: "" },
+    cacheHitRate: "", easyRequestPercent: "",
+  }] } });
+  const [workload] = body.draft.workloads;
+  expect(body.draft.intake[workload.id]).toMatchObject({
+    reviewed: false, requestBasis: null, modelIssue: null,
+    fields: {
+      name: "inferred", taskType: "inferred", qualityRequirement: "provided", providerId: "provided", modelKey: "provided",
+      monthlyRequests: "provided", inputTokensPerRequest: "provided", outputTokensPerRequest: "provided",
+      repeatedPrefixPercent: "defaulted", batchEligiblePercent: "defaulted", "current.processingMode": "defaulted",
+      "current.readTokens": "missing", cacheHitRate: "missing", easyRequestPercent: "missing",
+    },
+  });
+  expect(Object.values(redis.rows())).toEqual([expect.stringMatching(/:reconciled:1000:500:1500:350$/)]);
+  expect(groq).toHaveBeenCalledOnce();
+});
+
+const untrustedOutput = "PRIVATE_OUTPUT_MARKER";
+const untrustedInput = "PRIVATE_INPUT_MARKER";
+const completionContent = (workload: object = controlledSupportWorkload, overflow = false) =>
+  JSON.stringify({ overflow, workloads: [workload] });
+
+it.each([
+  ["malformed completion JSON", "completion", "json_parse_failure", "$.message.content", undefined, `{${untrustedOutput}`],
+  ["an omitted nullable key", "wire", "missing_required_field", "$.workloads[].batch", "invalid_type",
+    completionContent({ ...controlledSupportWorkload, batch: undefined })],
+  ["a missing nested enum", "wire", "missing_required_field", "$.workloads[].task.value", "invalid_value",
+    completionContent({ ...controlledSupportWorkload, task: { quote: untrustedOutput, inferred: true } })],
+  ["an unexpected key in the object name branch", "wire", "unexpected_field", "$.workloads[].name", "unrecognized_keys",
+    completionContent({ ...controlledSupportWorkload, name: {
+      value: "Customer support chatbot", quote: "customer support chatbot", [untrustedOutput]: true,
+    } })],
+  ["a bare number", "wire", "invalid_field_type", "$.workloads[].input", "invalid_type",
+    completionContent({ ...controlledSupportWorkload, input: 1000 })],
+  ["an invalid task enum", "wire", "invalid_enum", "$.workloads[].task.value", "invalid_value",
+    completionContent({ ...controlledSupportWorkload, task: { value: untrustedOutput, quote: "customer support chatbot", inferred: true } })],
+  ["an invalid quality enum", "wire", "invalid_enum", "$.workloads[].quality.value", "invalid_value",
+    completionContent({ ...controlledSupportWorkload, quality: { value: untrustedOutput, quote: "Good enough quality is fine" } })],
+  ["a request count without a period", "expansion", "invalid_numeric_value", "$.workloads[].requests", "custom",
+    completionContent({ ...controlledSupportWorkload, requests: "10,000 requests" })],
+  ["an out-of-range percentage", "expansion", "invalid_numeric_value", "$.workloads[].batchEligiblePercent.value", "too_big",
+    completionContent({ ...controlledSupportWorkload, batch: "101% eligible" })],
+  ["ungrounded source evidence", "source", "source_evidence_mismatch", "$.workloads[].inputTokensPerRequest", undefined,
+    completionContent({ ...controlledSupportWorkload, input: `1,001 input tokens ${untrustedOutput}` })],
+  ["blank evidence on an inferred name", "expansion", "provenance_validation_failure", "$.workloads[].name", "custom",
+    completionContent({ ...controlledSupportWorkload, name: { value: untrustedOutput, quote: " " } })],
+  ["a nonempty overflow result", "wire", "other_contract_violation", "$", "custom",
+    completionContent(controlledSupportWorkload, true)],
+] as const)("diagnoses %s after one dispatch without exposing content", async (_label, phase, reason, path, issueCode, content) => {
+  groq.mockResolvedValueOnce(output(usage, content));
+  const response = await request(JSON.stringify({ description: `${controlledSupportDescription} ${untrustedInput}` }));
+  const publicBody = await response.clone().text();
+  await check(response, 422, "invalid_extraction");
+  expect(publicBody).not.toContain(reason);
+  expect(publicBody).not.toContain(path === "$" ? '"validation"' : path);
+  expect(JSON.stringify(log.mock.calls) + publicBody).not.toMatch(/PRIVATE_OUTPUT_MARKER|PRIVATE_INPUT_MARKER|Good enough quality is fine/);
+  expect(events()).toContainEqual(expect.objectContaining({
+    stage: phase === "completion" ? "response_parse" : "output_validation",
+    providerStatus: 200, dispatched: true, usageAvailable: true,
+    validation: { phase, reason, issues: [{ reason, path, ...(issueCode ? { code: issueCode } : {}) }] },
+  }));
+  expect(Object.values(redis.rows())).toEqual([expect.stringMatching(/:reconciled:1000:500:1500:350$/)]);
+  expect(groq).toHaveBeenCalledOnce();
+});
+
+it("caps diagnostics at five allowed paths and omits untrusted keys and values", async () => {
+  groq.mockResolvedValueOnce(output(usage, completionContent({ [untrustedOutput]: untrustedInput })));
+  await check(await request(JSON.stringify({ description: controlledSupportDescription })), 422, "invalid_extraction");
+  const diagnostic = events().find(event => event.event === "ai_intake_diagnostic");
+  expect(diagnostic.validation.issues).toEqual(["name", "provider", "model", "requests", "input"].map(field => ({
+    reason: "missing_required_field", path: `$.workloads[].${field}`, code: field === "name" ? "invalid_union" : "invalid_type",
+  })));
+  expect(JSON.stringify(log.mock.calls)).not.toMatch(/PRIVATE_OUTPUT_MARKER|PRIVATE_INPUT_MARKER/);
+});
+
+it("diagnoses an invalid choices container and settles usage", async () => {
+  groq.mockResolvedValueOnce(Response.json({ choices: untrustedOutput, usage }));
+  await check(await request(), 422, "invalid_extraction");
+  expect(events()).toContainEqual(expect.objectContaining({
+    stage: "response_parse", validation: { phase: "provider_body", reason: "invalid_field_type",
+      issues: [{ reason: "invalid_field_type", code: "invalid_type", path: "$.choices" }] },
+  }));
+  expect(JSON.stringify(log.mock.calls)).not.toContain(untrustedOutput);
+  expect(Object.values(redis.rows())).toEqual([expect.stringMatching(/:reconciled:1000:500:1500:350$/)]);
+});
+
+it("diagnoses truncation even when the completion message is malformed", async () => {
+  groq.mockResolvedValueOnce(Response.json({ choices: [{ finish_reason: "length", message: untrustedOutput }], usage }));
+  await check(await request(), 422, "truncated_extraction");
+  expect(events()).toContainEqual(expect.objectContaining({
+    stage: "output_validation", category: "truncated", validation: {
+      phase: "completion", reason: "truncated_response", issues: [{ reason: "truncated_response", path: "$.finish_reason" }],
+    },
+  }));
+  expect(JSON.stringify(log.mock.calls)).not.toContain(untrustedOutput);
+  expect(groq).toHaveBeenCalledOnce();
+});
+
+it("diagnoses a grounded token count beyond the resolved model limit", async () => {
+  const tokenQuote = "20 million input tokens";
+  groq.mockResolvedValueOnce(output(usage, completionContent({ ...controlledSupportWorkload, input: tokenQuote })));
+  const source = controlledSupportDescription.replace("1,000 input tokens", tokenQuote);
+  await check(await request(JSON.stringify({ description: source })), 422, "invalid_extraction");
+  expect(events()).toContainEqual(expect.objectContaining({
+    validation: { phase: "normalisation", reason: "invalid_numeric_value",
+      issues: [{ reason: "invalid_numeric_value", path: "$.workloads[].inputTokensPerRequest" }] },
+  }));
+  expect(JSON.stringify(log.mock.calls)).not.toContain(tokenQuote);
 });
 
 it("admits only one concurrent full monetary hold under a $0.03 application ceiling", async () => {

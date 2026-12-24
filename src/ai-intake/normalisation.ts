@@ -5,6 +5,7 @@ import { modelTokenLimitIssues } from "../cost-engine/workload";
 import { optimisationWorkloadSchema } from "../optimisation/types";
 import { resolveIntakeModel, resolveIntakeProvider } from "./model-resolution";
 import { extractionSchema, type ExtractedWorkload, type Extraction } from "./schema";
+import { diagnoseSchema, validationFailure, type ValidationDiagnostic, type ValidationResult } from "./validation-diagnostics";
 import type { WireExtraction } from "./wire";
 
 const quantity = /(?<![\w.,+\-−])((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:\s*(million\b|thousand\b|[km]\b))?(?!\w|[.,]\d)/gi;
@@ -42,7 +43,7 @@ function sourcedField<T>(field: { value: T; quote: string; inferred?: boolean } 
   };
 }
 
-export function expandExtraction(wire: WireExtraction): Extraction | null {
+export function expandExtraction(wire: WireExtraction): ValidationResult<Extraction> {
   const literal = (quote: string) => quote;
   const tokens = (quote: string) => statedNumber(quote, false);
   const percentage = (quote: string) => statedNumber(quote, true);
@@ -66,7 +67,10 @@ export function expandExtraction(wire: WireExtraction): Extraction | null {
     cacheHitRate: quotedField(line.cacheHit, percentage),
     easyRequestPercent: quotedField(line.easy, percentage),
   }));
-  return extractionSchema.safeParse({ workloads }).data ?? null;
+  const input = { workloads };
+  const parsed = extractionSchema.safeParse(input);
+  return parsed.success ? { ok: true, data: parsed.data } :
+    { ok: false, validation: diagnoseSchema("expansion", parsed.error, input) };
 }
 
 function evidenceAppears(description: string, evidence: string) {
@@ -79,27 +83,38 @@ function evidenceAppears(description: string, evidence: string) {
   return false;
 }
 
-function grounded(line: ExtractedWorkload, description: string) {
-  if (!Object.values(line).some(field => field.value !== null)) return false;
+function groundingFailure(line: ExtractedWorkload, description: string, index: number): ValidationDiagnostic | undefined {
+  const path = ["workloads", index];
+  const evidenceMismatch = (field: string) => validationFailure("source", "source_evidence_mismatch", [...path, field]);
+  const badProvenance = (field: string) => validationFailure("source", "provenance_validation_failure", [...path, field]);
+  const badNumber = (field: string) => validationFailure("source", "invalid_numeric_value", [...path, field]);
+  if (!Object.values(line).some(field => field.value !== null)) return validationFailure("source", "other_contract_violation", path);
   for (const [key, field] of Object.entries(line)) {
     if (field.value === null) continue;
-    if (!field.evidence || !evidenceAppears(description, field.evidence)) return false;
-    if (field.provenance === "inferred" && key !== "name" && key !== "taskType") return false;
+    if (!field.evidence) return badProvenance(key);
+    if (!evidenceAppears(description, field.evidence)) return evidenceMismatch(key);
+    if (field.provenance === "inferred" && key !== "name" && key !== "taskType") return badProvenance(key);
   }
-  for (const field of [line.name, line.provider, line.model]) {
-    if (field.provenance === "provided" && !field.evidence?.includes(field.value ?? "")) return false;
+  for (const key of ["name", "provider", "model"] as const) {
+    const field = line[key];
+    if (field.provenance === "provided" && !field.evidence?.includes(field.value ?? "")) return evidenceMismatch(key);
   }
   const { requests } = line;
   if (requests.value && (!requests.evidence || requests.value.count !== statedNumber(requests.evidence, false) ||
-      requests.value.basis !== statedBasis(requests.evidence))) return false;
-  for (const field of [line.inputTokensPerRequest, line.outputTokensPerRequest, line.cacheReadTokensPerRequest]) {
-    if (field.value !== null && (!field.evidence || field.value !== statedNumber(field.evidence, false) || statedBasis(field.evidence))) return false;
+      requests.value.basis !== statedBasis(requests.evidence))) return badNumber("requests");
+  for (const key of ["inputTokensPerRequest", "outputTokensPerRequest", "cacheReadTokensPerRequest"] as const) {
+    const field = line[key];
+    if (field.value !== null && (!field.evidence || field.value !== statedNumber(field.evidence, false) || statedBasis(field.evidence))) {
+      return badNumber(key);
+    }
   }
-  return [line.repeatedPrefixPercent, line.batchEligiblePercent, line.cacheHitRate, line.easyRequestPercent].every(field =>
-    field.value === null || (!!field.evidence && field.value === statedNumber(field.evidence, true)));
+  for (const key of ["repeatedPrefixPercent", "batchEligiblePercent", "cacheHitRate", "easyRequestPercent"] as const) {
+    const field = line[key];
+    if (field.value !== null && (!field.evidence || field.value !== statedNumber(field.evidence, true))) return badNumber(key);
+  }
 }
 
-function normaliseWorkload(entry: ExtractedWorkload) {
+function normaliseWorkload(entry: ExtractedWorkload, index: number): ValidationResult<{ line: WorkloadDraft; provenance: WorkloadProvenance }> {
   const provider = entry.provider.value?.trim() ?? null;
   const modelText = entry.model.value?.trim() ?? null;
   const resolution = modelText ? resolveIntakeModel(modelText, provider) : null;
@@ -112,8 +127,14 @@ function normaliseWorkload(entry: ExtractedWorkload) {
   const monthlyRequests = requestBasis ? monthlyRequestEstimate(requestBasis.count, requestBasis.basis) : volume?.count;
   const inputTokens = entry.inputTokensPerRequest.value;
   const outputTokens = entry.outputTokensPerRequest.value;
-  if (monthlyRequests !== undefined && !Number.isSafeInteger(monthlyRequests)) return null;
-  if (matchedModel && modelTokenLimitIssues(matchedModel, inputTokens ?? undefined, outputTokens ?? undefined).length) return null;
+  const badNumber = (key: string) => ({
+    ok: false as const, validation: validationFailure("normalisation", "invalid_numeric_value", ["workloads", index, key]),
+  });
+  if (monthlyRequests !== undefined && !Number.isSafeInteger(monthlyRequests)) return badNumber("requests");
+  if (matchedModel) {
+    const [issue] = modelTokenLimitIssues(matchedModel, inputTokens ?? undefined, outputTokens ?? undefined);
+    if (issue) return badNumber(issue.field);
+  }
 
   const blank = blankWorkload();
   const name = entry.name.value?.trim() ?? "";
@@ -167,17 +188,25 @@ function normaliseWorkload(entry: ExtractedWorkload) {
     modelIssue: resolution && resolution.kind !== "resolved" && modelText
       ? { reason: resolution.kind, model: modelText, provider, candidates: [...resolution.candidates] } : null,
   };
-  return { line, provenance };
+  return { ok: true, data: { line, provenance } };
+}
+
+export function normaliseExtractionResult(extraction: Extraction, description: string): ValidationResult<IntakeDraft> {
+  const draft: IntakeDraft = { workloads: [], intake: {} };
+  for (const [index, entry] of extraction.workloads.entries()) {
+    const validation = groundingFailure(entry, description, index);
+    if (validation) return { ok: false, validation };
+    const result = normaliseWorkload(entry, index);
+    if (!result.ok) return result;
+    const { line, provenance } = result.data;
+    draft.workloads.push(line);
+    draft.intake[line.id] = provenance;
+  }
+  const parsed = intakeDraftSchema.safeParse(draft);
+  return parsed.success ? { ok: true, data: parsed.data } : { ok: false, validation: diagnoseSchema("draft", parsed.error, draft) };
 }
 
 export function normaliseExtraction(extraction: Extraction, description: string): IntakeDraft | null {
-  const draft: IntakeDraft = { workloads: [], intake: {} };
-  for (const entry of extraction.workloads) {
-    if (!grounded(entry, description)) return null;
-    const result = normaliseWorkload(entry);
-    if (!result) return null;
-    draft.workloads.push(result.line);
-    draft.intake[result.line.id] = result.provenance;
-  }
-  return intakeDraftSchema.safeParse(draft).data ?? null;
+  const result = normaliseExtractionResult(extraction, description);
+  return result.ok ? result.data : null;
 }
