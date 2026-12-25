@@ -171,6 +171,7 @@ function evaluateLine(line: WorkloadDraft, prefs: PreferenceDraft, pricingOption
   }
   if (!line.taskType) errors.taskType = "Select the workload's task type.";
   if (!line.qualityRequirement) errors.qualityRequirement = "Select a quality requirement before calculating.";
+  if (!line.current.processingMode) errors["current.processingMode"] = "Select your current request processing mode.";
   const monthlyRequests = number("monthlyRequests", line.monthlyRequests, { required: true, count: true, message: countMessages.monthlyRequests });
   const inputTokensPerRequest = number("inputTokensPerRequest", line.inputTokensPerRequest, { required: true, count: true, message: countMessages.inputTokensPerRequest });
   const outputTokensPerRequest = number("outputTokensPerRequest", line.outputTokensPerRequest, { required: true, count: true, message: countMessages.outputTokensPerRequest });

@@ -156,10 +156,8 @@ describe("Groq adapter using mocked fetch", () => {
     [{ overflow: true, workloads: [] }, "too_many_workloads"],
     [{ overflow: true, workloads: [wireWorkload()] }, "invalid_output"],
     [{ overflow: false, workloads: Array.from({ length: 4 }, () => wireWorkload()) }, "too_many_workloads"],
-    [{ ...wire, workloads: [wireWorkload({ requests: "2k requests" })] }, "invalid_output"],
-    [{ ...wire, workloads: [wireWorkload({ batch: "110 percent" })] }, "invalid_output"],
-    [{ ...wire, workloads: [wireWorkload({ input: "1e6 input tokens" })] }, "invalid_output"],
-    [{ ...wire, workloads: [{ ...wireWorkload(), monthlySavings: 1000 }] }, "invalid_output"],
+    [{ workloads: [null] }, "invalid_output"],
+    [{ workloads: "not an array" }, "invalid_output"],
   ])("rejects an unusable compact result %# while preserving usage", async (output, kind) => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(completion({ content: JSON.stringify(output) }));
     expect(await extractWithGroq(config, prepared, signal(), fetcher)).toMatchObject({ kind, usage });
@@ -167,12 +165,8 @@ describe("Groq adapter using mocked fetch", () => {
 
   it.each([
     ["a non-object root", []],
-    ["a missing overflow flag", { workloads: wire.workloads }],
+    ["a missing workload array", { overflow: false }],
     ["an extra root key", { ...wire, monthlySavings: 1000 }],
-    ["an omitted nullable field", { ...wire, workloads: [{ ...wireWorkload(), cacheRead: undefined }] }],
-    ["an inferred name without evidence", { ...wire, workloads: [{ ...wireWorkload(), name: { value: "Support" } }] }],
-    ["a task without the inferred flag", { ...wire, workloads: [{ ...wireWorkload(), task: { value: "chat", quote: "chat" } }] }],
-    ["an extra nested field", { ...wire, workloads: [{ ...wireWorkload(), name: { value: "Support", quote: "support", extra: true } }] }],
   ])("rejects JSON Object Mode output with %s and preserves usage", async (_label, output) => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(completion({ content: JSON.stringify(output) }));
     expect(await extractWithGroq(config, prepared, signal(), fetcher)).toMatchObject({

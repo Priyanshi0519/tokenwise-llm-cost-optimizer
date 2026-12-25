@@ -78,7 +78,8 @@ function ReviewLine({ entry, index, provenance }: { entry: EvaluatedLine; index:
   const actualUsage = input.cache;
   const fields = Object.keys(intakeFields) as IntakeField[];
   const toConfirm = fields.filter(field =>
-    provenance?.fields[field] === "inferred" || provenance?.fields[field] === "defaulted" || provenance?.approximate.some(approximate => approximate === field));
+    provenance?.fields[field] === "inferred" || provenance?.fields[field] === "defaulted" ||
+    provenance?.fields[field] === "unresolved" || provenance?.approximate.some(approximate => approximate === field));
   const supplied = fields.filter(field => provenance?.fields[field] === "provided" && !toConfirm.includes(field));
   function extractionDetails(fields: IntakeField[], highlight: boolean) {
     if (!provenance || !input) return null;
@@ -86,7 +87,7 @@ function ReviewLine({ entry, index, provenance }: { entry: EvaluatedLine; index:
       {fields.map(field => {
         const value = intakeFieldValue(line, field);
         const basis = field === "monthlyRequests" ? provenance.requestBasis : null;
-        const label = field === "taskType" ? tasks[input.taskType] : field === "providerId" ? model?.providerName :
+        const label = !value ? "Left blank" : field === "taskType" ? tasks[input.taskType] : field === "providerId" ? model?.providerName :
           field === "modelKey" ? model?.displayName ?? input.modelKey :
           field === "qualityRequirement" ? qualities[input.qualityRequirement].label :
           field === "current.processingMode" ? (value === "batch" ? "Batch" : "Standard") :

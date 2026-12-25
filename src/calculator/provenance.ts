@@ -1,9 +1,9 @@
 import { z } from "zod";
 import type { WorkloadDraft } from "./draft";
 
-export const provenanceSchema = z.enum(["provided", "inferred", "defaulted", "missing"]);
+export const provenanceSchema = z.enum(["provided", "inferred", "defaulted", "missing", "unresolved"]);
 export const provenanceLabels = {
-  provided: "Provided", inferred: "AI inferred", defaulted: "Suggested default", missing: "Needs input",
+  provided: "Provided", inferred: "AI inferred", defaulted: "Suggested default", missing: "Needs input", unresolved: "Needs verification",
 } satisfies Record<z.infer<typeof provenanceSchema>, string>;
 
 export const intakeFields = {

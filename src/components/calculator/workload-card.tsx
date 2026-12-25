@@ -68,10 +68,13 @@ function ModelInfo({ model }: { model: NonNullable<ReturnType<typeof workloadCon
   );
 }
 
-function Advanced({ line, prefs, fields, extracted }: {
-  line: WorkloadDraft; prefs: PreferenceDraft; fields: ReturnType<typeof Fields>; extracted: boolean;
+function Advanced({ line, prefs, fields, provenance }: {
+  line: WorkloadDraft; prefs: PreferenceDraft; fields: ReturnType<typeof Fields>; provenance?: WorkloadProvenance;
 }) {
   const controls = workloadControls(line, prefs);
+  const modeOptions: [string, string][] = [["standard", "Standard"]];
+  if (controls.batch) modeOptions.push(["batch", "Batch"]);
+  if (!line.current.processingMode) modeOptions.unshift(["", "Select processing mode"]);
   return (
     <>
       <Disclosure title="Advanced assumptions">
@@ -121,10 +124,10 @@ function Advanced({ line, prefs, fields, extracted }: {
       <Disclosure title="Current usage (optional)">
         <p className="text-sm text-slate-600">Baseline starts with standard uncached usage. Enter discounts already in use to include them in current spend. For mixed standard and batch traffic, create a separate workload for each share.</p>
         {!controls.model && <p className="text-sm text-slate-600">Select a model to see its current usage options.</p>}
-        {controls.model && <div className="calc-fields">
-          {(controls.batch || extracted) && fields.select("current.processingMode", "Current request processing", controls.batch
-            ? [["standard", "Standard"], ["batch", "Batch"]] : [["standard", "Standard"]])}
-          {controls.reads && fields.text("current.readTokens", "Current cache read tokens per request", { mode: "numeric", placeholder: "Optional", help: "Enter the average cached reads recorded by the provider, included in average input tokens." })}
+        {(controls.model || provenance) && <div className="calc-fields">
+          {(controls.batch || provenance) && fields.select("current.processingMode", "Current request processing", modeOptions)}
+          {(controls.reads || provenance?.fields["current.readTokens"] === "unresolved") &&
+            fields.text("current.readTokens", "Current cache read tokens per request", { mode: "numeric", placeholder: "Optional", help: "Enter the average cached reads recorded by the provider, included in average input tokens." })}
           {controls.writes && <>
             {fields.text("current.writeTokens", "Current cache write tokens per request", { mode: "numeric", placeholder: "Optional", help: "Average separately billed writes, included in average input tokens." })}
             {fields.select("current.writeTtl", "Current cache-write TTL", ttlOptions(controls.currentTtls))}
@@ -226,7 +229,7 @@ export function WorkloadCard({ evaluation, index, prefs, provenance, showErrors,
         </div>
         {missingHitRate && <p className="calc-note">Add an expected hit rate under Advanced assumptions to estimate cache savings.</p>}
         {baseline?.kind === "unresolved_pricing" && <p className="calc-note">Pricing unresolved. {pricingMessage(baseline)}</p>}
-        <Advanced line={line} prefs={prefs} fields={fields} extracted={!!provenance} />
+        <Advanced line={line} prefs={prefs} fields={fields} provenance={provenance} />
       </div>
     </section>
   );

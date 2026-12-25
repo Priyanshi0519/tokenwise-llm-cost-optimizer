@@ -339,7 +339,7 @@ function CalculatorFlow({ aiAvailable }: { aiAvailable: boolean }) {
                     );
                     update({ ...form, intake });
                   }} />
-                I reviewed the extracted workloads and confirm the inferred values and suggested defaults shown above.
+                I reviewed the extracted workloads and confirm the values, suggested defaults, and any optional fields left blank.
               </label>
             </div>}
             {!evaluated.canReview && <p className="calc-error calc-note" role="alert">Edit the workloads to resolve the highlighted usage or pricing inputs before calculating.</p>}

@@ -136,7 +136,9 @@ describe("POST /api/ai-intake", () => {
     extract.mockResolvedValueOnce({ kind: "success", extraction: { workloads: [] }, usage })
       .mockResolvedValueOnce({ kind: "success", extraction: { workloads: [workload({ name: provided("fabricated", "fabricated") })] }, usage });
     const noWorkloads = await handle(validRequest());
-    const invalid = await handle(validRequest());
+    const invalid = await handle(new Request("http://localhost/api/ai-intake", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description: "No matching facts." }),
+    }));
     expect(noWorkloads.status).toBe(422);
     expect(await noWorkloads.json()).toMatchObject({ error: { code: "no_workloads_found" } });
     expect(invalid.status).toBe(422);

@@ -23,7 +23,10 @@ export function resolveIntakeModel(model: string, provider: string | null, optio
   if (provider && !providerId) return { kind: "unknown_provider", candidates: [] } as const;
   const name = normalise(model);
   const eligibleScope = listModels().filter(entry => !providerId || entry.providerId === providerId);
-  const exact = eligibleScope.filter(entry => [entry.key, entry.modelId, entry.displayName].some(value => normalise(value) === name));
+  const exact = eligibleScope.filter(entry => [
+    entry.key, entry.modelId, entry.displayName, [entry.providerName, entry.displayName].join(" "),
+    [entry.providerName, entry.modelId].join(" "),
+  ].some(value => normalise(value) === name));
   const matches = exact.length ? exact : eligibleScope.filter(entry => modelAliases.get(name)?.includes(entry.key));
   const candidates = matches.map(entry => entry.key);
   if (!matches.length) return { kind: "unknown_model", candidates } as const;

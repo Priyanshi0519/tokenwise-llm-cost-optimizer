@@ -11,8 +11,8 @@ it("estimates typical requests around 3000 tokens and keeps a separate 22672-mic
   const support = estimate(representativeDescriptions.support);
   expect(support).toEqual(estimate(representativeDescriptions.support));
   expect(support).toEqual({
-    estimatedOperationalInputTokens: 1442, estimatedOperationalGeneratedTokens: 2048,
-    estimatedOperationalTotalTokens: 3490, estimationMethod: "weighted-utf8", estimationVersion: 1,
+    estimatedOperationalInputTokens: 1006, estimatedOperationalGeneratedTokens: 2048,
+    estimatedOperationalTotalTokens: 3054, estimationMethod: "weighted-utf8", estimationVersion: 1,
   });
   expect(estimate(representativeDescriptions.maximum).estimatedOperationalTotalTokens).toBeGreaterThan(support.estimatedOperationalTotalTokens);
   expect(monetaryBounds.monetaryReservationMicros).toBe(22672);
@@ -20,9 +20,9 @@ it("estimates typical requests around 3000 tokens and keeps a separate 22672-mic
 
 it("recalculates the operational estimate for the exact controlled customer-support request", () => {
   const request = prepare(controlledSupportDescription);
-  expect(Buffer.byteLength(request.body, "utf8")).toBe(3987);
+  expect(Buffer.byteLength(request.body, "utf8")).toBe(2533);
   expect(estimateOperationalTokens(request)).toMatchObject({
-    estimatedOperationalInputTokens: 1418, estimatedOperationalGeneratedTokens: 2048, estimatedOperationalTotalTokens: 3466,
+    estimatedOperationalInputTokens: 983, estimatedOperationalGeneratedTokens: 2048, estimatedOperationalTotalTokens: 3031,
   });
 });
 

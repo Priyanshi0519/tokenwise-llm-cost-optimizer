@@ -1,11 +1,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 import { expandExtraction, normaliseExtraction, normaliseExtractionResult } from "../src/ai-intake/normalisation";
 import { resolveIntakeModel } from "../src/ai-intake/model-resolution";
 import { extractionSchema, type ExtractedWorkload } from "../src/ai-intake/schema";
-import { normaliseProviderWire, wireSchema } from "../src/ai-intake/wire";
+import { wireSchema } from "../src/ai-intake/wire";
 import {
   addWorkload, defaultDraft, editWorkload, exampleDraft, MAX_WORKLOADS, readDraft, removeWorkload, replaceWithIntake,
   saveBrowserDraft, scrubBrowserDraft, selectModel, serialiseDraft, STORAGE_KEY,
@@ -32,14 +31,12 @@ describe("source evidence regressions", () => {
     mode: { value: "batch", quote: "Standard mode" }, quality: { value: "cheapest_that_works", quote: "frontier quality" },
   } as const;
 
-  it("rejects the audit response and accepts its corrected evidence", () => {
-    expect(fromWire(audit, incorrect)).toMatchObject({ ok: false, validation: { reason: "source_evidence_mismatch",
-      issues: [{ path: "$.workloads[].inputTokensPerRequest" }] } });
-    expect(fromWire(audit, { ...incorrect, input: "1,500 input tokens" }))
-      .toMatchObject({ ok: false, validation: { issues: [{ path: "$.workloads[].qualityRequirement" }] } });
+  it("keeps grounded fields when other evidence is invalid", () => {
+    expect(fromWire(audit, incorrect)).toMatchObject({ ok: true, data: { workloads: [{
+      inputTokensPerRequest: "", outputTokensPerRequest: "60", qualityRequirement: "",
+      current: { processingMode: "" },
+    }] } });
     const quality = { value: "must_stay_frontier", quote: "frontier quality" } as const;
-    expect(fromWire(audit, { ...incorrect, input: "1,500 input tokens", quality }))
-      .toMatchObject({ ok: false, validation: { issues: [{ path: "$.workloads[].processingMode" }] } });
     expect(fromWire(audit, { ...incorrect, input: "1,500 input tokens", quality, mode: { value: "standard", quote: "Standard mode" } }))
       .toMatchObject({ ok: true, data: { workloads: [{
         inputTokensPerRequest: "1500", outputTokensPerRequest: "60", qualityRequirement: "must_stay_frontier",
@@ -65,8 +62,8 @@ describe("source evidence regressions", () => {
       ...emptyWire, input: "40 output tokens", output: "100 input tokens",
     }).ok).toBe(false);
     expect(fromWire("100 input tokens", { ...emptyWire, output: "100 input tokens" }).ok).toBe(false);
-    expect(normaliseExtraction({ workloads: [workload({ requests: provided({ count: 2000, basis: "month" }, "2k daily requests") })] },
-      description + " 2k daily requests.")).toBeNull();
+    expect(mapped({ requests: provided({ count: 2000, basis: "month" }, "2k daily requests") },
+      description + " 2k daily requests.").workloads[0].monthlyRequests).toBe("");
     expect(fromWire("Daily volume: 500 requests per month", { ...emptyWire, requests: "500 requests per month" }).ok).toBe(false);
   });
 
@@ -105,43 +102,26 @@ describe("source evidence regressions", () => {
       task: { value: "chat", quote: "customer support chatbot", inferred: true },
       quality: { value: "must_stay_frontier", quote: "must stay at frontier quality" },
       prefix: null, batch: "Half of our requests, or 25%, can be processed in batches",
-    }))).toMatchObject({ ok: false, validation: { reason: "invalid_numeric_value", issues: [{ path: "$.workloads[].batchEligiblePercent" }] } });
+     }))).toMatchObject({ ok: true, data: { workloads: [{ batchEligiblePercent: "" }] } });
     expect(fromWire(source, wireWorkload({
       name: "customer support chatbot",
       requests: "100,000 requests per month", input: "2,000 input tokens", output: "500 output tokens",
       task: { value: "chat", quote: "customer support chatbot", inferred: true },
       quality: { value: "must_stay_frontier", quote: "must stay at frontier quality" },
       prefix: null, batch: "Many requests can be processed in batches",
-    }))).toMatchObject({ ok: false, validation: { reason: "invalid_numeric_value", issues: [{ path: "$.workloads[].batchEligiblePercent" }] } });
+     }))).toMatchObject({ ok: true, data: { workloads: [{ batchEligiblePercent: "" }] } });
   });
 
-  it("normalises only source-backed batch and prefix representation variations", () => {
-    const batchEvidence = "Half of our requests can be processed in batches.";
-    const prefixEvidence = "Around 30 percent of each prompt is repeated.";
-    const source = `${controlledSupportDescription} ${batchEvidence} ${prefixEvidence}`;
-    const base = wireWorkload({ name: "customer support chatbot", batch: null, prefix: null });
-    const batchValues: unknown[] = [undefined, null, 50, "50", "50%",
-      { value: 50, quote: batchEvidence }, { value: 50, evidence: batchEvidence }];
-    const prefixValues: unknown[] = [undefined, null, 30, "30", "30%",
-      { value: 30, quote: prefixEvidence }, { value: 30, evidence: prefixEvidence }];
-    for (const batch of batchValues) {
-      const output = normaliseProviderWire({ overflow: false, workloads: [{ ...base, batch }] }, source);
-      expect(wireSchema.parse(output).workloads[0].batch).toBe(batchEvidence);
-    }
-    for (const prefix of prefixValues) {
-      const output = normaliseProviderWire({ overflow: false, workloads: [{ ...base, prefix }] }, source);
-      expect(wireSchema.parse(output).workloads[0].prefix).toBe(prefixEvidence);
-    }
-    expect(wireSchema.parse(normaliseProviderWire({ overflow: false,
-      workloads: [{ ...base, batchEligiblePercent: 50 }] }, source)).workloads[0].batch).toBe(batchEvidence);
-    expect(wireSchema.parse(normaliseProviderWire({ overflow: false,
-      workloads: [{ ...base, repeatedPrefixPercent: "30%" }] }, source)).workloads[0].prefix).toBe(prefixEvidence);
-    expect(wireSchema.parse(normaliseProviderWire({ overflow: false,
-      workloads: [{ ...base, batch: { value: "50%", evidence: batchEvidence } }] }, source)).workloads[0].batch).toBe(batchEvidence);
-    const unknown = normaliseProviderWire({ overflow: false, workloads: [{ ...base, batch: "share unknown" }] }, controlledSupportDescription);
-    expect(wireSchema.parse(unknown).workloads[0].batch).toBeNull();
-    expect(wireSchema.safeParse(normaliseProviderWire({ overflow: false,
-      workloads: [{ ...base, batch: 150 }] }, source)).success).toBe(false);
+  it.each([
+    [50, ""], ["50%", ""], [{ value: 25, quote: "Half the requests can be batched" }, ""],
+    [{ value: 50, quote: "Half the requests can be batched" }, "50"],
+    [null, ""],
+  ])("keeps only verifiable representations of batch eligibility %#", (batch, expected) => {
+    const result = fromWire(description, wireWorkload({ batch }));
+    expect(result).toMatchObject({ ok: true, data: { workloads: [{ batchEligiblePercent: expected, repeatedPrefixPercent: "30" }] } });
+    if (!result.ok) throw new Error("Expected partial draft");
+    const line = result.data.workloads[0];
+    expect(result.data.intake[line.id].fields.batchEligiblePercent).toBe(expected ? "provided" : "unresolved");
   });
 
   it.each([
@@ -159,7 +139,10 @@ describe("source evidence regressions", () => {
     }).ok).toBe(false);
     const task = { ...emptyWire, task: { value: "chat", quote: "nightly document summarisation", inferred: true } } as const;
     expect(fromWire("nightly document summarisation", task).ok).toBe(false);
-    expect(fromWire("help our users", { ...emptyWire, task: { value: "chat", quote: "help our users", inferred: false } }).ok).toBe(false);
+    const semantic = fromWire("help our users", { task: { value: "chat", quote: "help our users", inferred: false } });
+    expect(semantic).toMatchObject({ ok: true, data: { workloads: [{ taskType: "chat" }] } });
+    if (!semantic.ok) throw new Error("Expected draft");
+    expect(Object.values(semantic.data.intake)[0].fields.taskType).toBe("inferred");
   });
 
   it("preserves the historical Groq example and a second task and quality in a synthetic response", () => {
@@ -213,28 +196,22 @@ describe("structured extraction", () => {
     expect(extractionSchema.safeParse({ workloads: [{ ...workload(), ...patch }] }).success).toBe(false);
   });
 
-  it("enforces the workload limit and keeps compact server objects closed and fully required", () => {
+  it("enforces workload limits and validates the sparse wire envelope", () => {
     expect(extractionSchema.safeParse({ workloads: Array.from({ length: MAX_WORKLOADS + 1 }, () => workload()) }).success).toBe(false);
-    const inspect = (node: unknown) => {
-      if (Array.isArray(node)) node.forEach(inspect);
-      else if (node && typeof node === "object") {
-        if ("type" in node && node.type === "object" && "properties" in node && node.properties) {
-          expect(node).toMatchObject({ additionalProperties: false, required: Object.keys(node.properties) });
-        }
-        Object.values(node).forEach(inspect);
-      }
-    };
-    inspect(z.toJSONSchema(wireSchema));
+    expect(wireSchema.safeParse({ workloads: Array.from({ length: 4 }, () => ({})) }).success).toBe(false);
+    expect(wireSchema.parse({ workloads: [{ model: "GPT-6.2 Sol", extra: "ignored" }] }))
+      .toEqual({ workloads: [{ model: "GPT-6.2 Sol" }] });
   });
 
-  it("checks source evidence, rejects numeric invention, and keeps exact zeros", () => {
-    expect(normaliseExtraction({ workloads: [workload({ name: inferred("Billing", "made-up source") })] }, description)).toBeNull();
-    expect(normaliseExtraction({ workloads: [workload({ inputTokensPerRequest: inferred(2_000, "2k input tokens per request") })] }, description)).toBeNull();
-    expect(normaliseExtraction({ workloads: [workload({ inputTokensPerRequest: provided(2, "2k input tokens per request") })] }, description)).toBeNull();
-    expect(normaliseExtraction({ workloads: [workload({ requests: provided({ count: 100_000, basis: "month" }, "100k") })] }, description)).toBeNull();
-    expect(normaliseExtraction({ workloads: [workload({ inputTokensPerRequest: provided(1, "1e6 input tokens per request") })] },
-      `${description} 1e6 input tokens per request.`)).toBeNull();
-    expect(mapped({ outputTokensPerRequest: provided(0, "0 output tokens") }, `${description} 0 output tokens`).workloads[0].outputTokensPerRequest).toBe("0");
+  it("leaves invented or ungrounded fields blank and preserves explicit zeros", () => {
+    expect(mapped({ name: inferred("Billing", "made-up source") }).workloads[0].name).toBe("");
+    expect(mapped({ inputTokensPerRequest: inferred(2_000, "2k input tokens per request") }).workloads[0].inputTokensPerRequest).toBe("");
+    expect(mapped({ inputTokensPerRequest: provided(2, "2k input tokens per request") }).workloads[0].inputTokensPerRequest).toBe("");
+    expect(mapped({ requests: provided({ count: 100_000, basis: "month" }, "100k") }).workloads[0].monthlyRequests).toBe("");
+    expect(mapped({ inputTokensPerRequest: provided(1, "1e6 input tokens per request") },
+      description.replace("2k input tokens per request", "1e6 input tokens per request")).workloads[0].inputTokensPerRequest).toBe("");
+    expect(mapped({ outputTokensPerRequest: provided(0, "0 output tokens") },
+      description.replace("500 output tokens", "0 output tokens")).workloads[0].outputTokensPerRequest).toBe("0");
   });
 
   it.each([
@@ -242,24 +219,62 @@ describe("structured extraction", () => {
     ["2k daily requests", 2_000, "day", "60000", { count: 2_000, basis: "day" }],
     ["101 requests per week", 101, "week", "433", { count: 101, basis: "week" }],
   ] as const)("normalises %s with its original time basis", (source, count, basis, monthly, note) => {
-    const draft = mapped({ requests: provided({ count, basis }, source) }, `${description} ${source}.`);
+    const draft = mapped({ requests: provided({ count, basis }, source) }, description.replace("100k requests per month", source));
     const [line] = draft.workloads;
     expect(line.monthlyRequests).toBe(monthly);
     expect(draft.intake[line.id]).toMatchObject({ requestBasis: note, fields: { monthlyRequests: note ? "inferred" : "provided" } });
   });
 
-  it("rejects monthly token totals and counts above a known model limit", () => {
-    expect(normaliseExtraction({ workloads: [workload({ inputTokensPerRequest: provided(20_000, "20k monthly input tokens") })] },
-      `${description} 20k monthly input tokens.`)).toBeNull();
-    expect(normaliseExtraction({ workloads: [workload({ outputTokensPerRequest: provided(2_000_000, "2 million output tokens per request") })] },
-      `${description} 2 million output tokens per request.`)).toBeNull();
+  it("keeps monthly token totals and over-limit counts out of the calculator", () => {
+    expect(mapped({ inputTokensPerRequest: provided(20_000, "20k monthly input tokens") },
+      description.replace("2k input tokens per request", "20k monthly input tokens")).workloads[0].inputTokensPerRequest).toBe("");
+    expect(mapped({ outputTokensPerRequest: provided(2_000_000, "2 million output tokens per request") },
+      description.replace("500 output tokens per request", "2 million output tokens per request")).workloads[0].outputTokensPerRequest).toBe("");
   });
+
+  it("detects contradictory counts outside the provider quote and gates calculation", () => {
+    const source = description + " We also report 120k requests per month.";
+    const partial = fromWire(source, wireWorkload());
+    expect(partial).toMatchObject({ ok: true, data: { workloads: [{ monthlyRequests: "", inputTokensPerRequest: "2000" }] } });
+    if (!partial.ok) throw new Error("Expected partial draft");
+    const form = { ...defaultDraft(), ...partial.data };
+    const [line] = form.workloads;
+    expect(form.intake[line.id].fields.monthlyRequests).toBe("unresolved");
+    expect(validateDraft(form)).toMatchObject({ canReview: false, submission: null });
+    const fixed = editWorkload(form, { ...line, monthlyRequests: "100000" }, "monthlyRequests");
+    expect(validateDraft(fixed)).toMatchObject({ canReview: true, needsConfirmation: true, submission: null });
+    expect(validateDraft({ ...fixed, intake: confirmIntake(fixed.intake!) }).submission).not.toBeNull();
+  });
+
+  it("keeps two workloads with the same model independent and blocks one with a missing output", () => {
+    const source = "Support uses OpenAI GPT-6.2 Sol for chat. It handles 15k monthly requests with 400 input and 200 output tokens. Good enough quality.\n" +
+      "Reports uses OpenAI GPT-6.2 Sol to summarize notes. It handles 900 monthly requests with 3000 input tokens. Must stay frontier.";
+    const result = fromWire(source, {
+      name: "Support", model: "OpenAI GPT-6.2 Sol", requests: "15k monthly requests", input: "400 input", output: "200 output tokens",
+      task: { value: "chat", quote: "chat" }, quality: { value: "good_enough_is_fine", quote: "Good enough quality" },
+    }, {
+      name: "Reports", provider: "openai", model: "gpt-6.2-sol", requests: "900 monthly requests", input: "3000 input tokens",
+      output: "200 output tokens", task: { value: "summarisation", quote: "summarize notes" },
+      quality: { value: "must_stay_frontier", quote: "Must stay frontier" },
+    });
+    expect(result).toMatchObject({ ok: true, data: { workloads: [
+      { modelKey: "openai:gpt-6.2-sol", monthlyRequests: "15000", inputTokensPerRequest: "400", outputTokensPerRequest: "200" },
+      { modelKey: "openai:gpt-6.2-sol", monthlyRequests: "900", inputTokensPerRequest: "3000", outputTokensPerRequest: "" },
+    ] } });
+    if (!result.ok) throw new Error("Expected both drafts");
+    const evaluation = validateDraft({ ...defaultDraft(), ...result.data });
+    expect(evaluation).toMatchObject({ canReview: false, needsConfirmation: true, submission: null });
+    expect(evaluation.lines[0].errors).toEqual({});
+    expect(evaluation.lines[1].errors).toHaveProperty("outputTokensPerRequest");
+  });
+
 });
 
 describe("catalogue resolution", () => {
   it.each([
     ["gpt-6.2-sol", null, "openai:gpt-6.2-sol"],
     ["GPT-6.2 Sol", "OpenAI", "openai:gpt-6.2-sol"],
+    ["OpenAI GPT-6.2 Sol", null, "openai:gpt-6.2-sol"],
     ["  GPT-6.2    SOL  ", "  openAI ", "openai:gpt-6.2-sol"],
     ["deepseek flash", "together.ai", "together:deepseek-ai/DeepSeek-V4.1-Flash-1214"],
     ["deepseek flash", "DeepSeek", "deepseek:deepseek-flash"],
@@ -272,6 +287,7 @@ describe("catalogue resolution", () => {
     expect(resolveIntakeModel("deepseek flash", null)).toMatchObject({ kind: "ambiguous", candidates: ["deepseek:deepseek-flash", "together:deepseek-ai/DeepSeek-V4.1-Flash-1214"] });
     expect(resolveIntakeModel("GPT-6.2 Solver", "OpenAI").kind).toBe("unknown_model");
     expect(resolveIntakeModel("GPT-6.2 Sol", "Groq").kind).toBe("unknown_model");
+    expect(resolveIntakeModel("OpenAI GPT-6.2 Sol", "Groq").kind).toBe("unknown_model");
     expect(resolveIntakeModel("GPT-6.2 Sol", "Unknown host").kind).toBe("unknown_provider");
   });
 
@@ -306,7 +322,8 @@ describe("editable draft and human review", () => {
   });
 
   it("keeps provenance separate from form labels and exposes supplied and inferred values in review", () => {
-    const draft = { ...defaultDraft(), ...mapped({ taskType: inferred("chat", "customer chat"), batchEligiblePercent: missing }) };
+    const draft = { ...defaultDraft(), ...mapped({ taskType: inferred("chat", "customer chat"), batchEligiblePercent: missing },
+      description.replace(" Half the requests can be batched.", "")) };
     const evaluation = validateDraft(draft);
     const [entry] = evaluation.lines;
     const id = `workload-${entry.line.id}-providerId`;
@@ -336,7 +353,7 @@ describe("editable draft and human review", () => {
   });
 
   it("preserves blank mandatory fields, labels defaults, and requires resolving unknown models", () => {
-    const source = `${description} Unlisted Model X.`;
+    const source = description.replace(" Half the requests can be batched.", " Unlisted Model X.");
     const draft = { ...defaultDraft(), ...mapped({ requests: missing, qualityRequirement: missing, taskType: missing,
       batchEligiblePercent: missing, model: provided("Unlisted Model X", "Unlisted Model X") }, source) };
     const [line] = draft.workloads;

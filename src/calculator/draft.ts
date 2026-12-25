@@ -53,6 +53,7 @@ const legacyWorkloadSchema = z.strictObject({
   current: currentUsageSchema,
 });
 const workloadDraftSchema = legacyWorkloadSchema.extend({
+  current: currentUsageSchema.extend({ processingMode: z.enum(["", "standard", "batch"]) }),
   taskType: z.union([taskTypeSchema, z.literal("")]),
   qualityRequirement: z.union([qualityRequirementSchema, z.literal("")]),
   geminiCachePattern: z.union([geminiCachePatternSchema, z.literal("")]).optional(),
@@ -84,13 +85,13 @@ export type CalculatorDraft = z.infer<typeof formSchema>;
 export type IntakeDraft = z.infer<typeof intakeDraftSchema>;
 
 function validProvenance(line: WorkloadDraft, review: WorkloadProvenance) {
-  if (review.modelIssue && (line.modelKey || review.fields.modelKey !== "missing")) return false;
+  if (review.modelIssue && (line.modelKey || !["missing", "unresolved"].includes(review.fields.modelKey))) return false;
   if (review.approximate.some(field => review.fields[field] !== "provided" && !(field === "monthlyRequests" && review.requestBasis))) return false;
   if (review.requestBasis && (review.fields.monthlyRequests !== "inferred" || line.monthlyRequests !==
     String(monthlyRequestEstimate(review.requestBasis.count, review.requestBasis.basis)))) return false;
   return (Object.entries(review.fields) as [IntakeField, string][]).every(([field, source]) => {
     const value = intakeFieldValue(line, field);
-    if (source === "missing") return !value.trim() && (!review.reviewed || optionalIntakeFields.has(field));
+    if (source === "missing" || source === "unresolved") return !value.trim() && (!review.reviewed || optionalIntakeFields.has(field));
     if (!value.trim()) return false;
     if (source === "defaulted") return field === "current.processingMode" ? value === "standard" :
       (field === "repeatedPrefixPercent" || field === "batchEligiblePercent") && value === "0";
@@ -293,7 +294,7 @@ export function workloadControls(line: WorkloadDraft, preferences: PreferenceDra
   const model = getModelByKey(line.modelKey);
   const candidates = preferences.allowCrossProvider
     ? getEligibleModels(preferences) : selectableModels(line.providerId, preferences.includePreview);
-  const mode = line.current.processingMode;
+  const mode = line.current.processingMode || "standard";
   // Existing usage can be restored under a changed snapshot. Keep previously entered
   // controls reachable so callers can correct an unsupported mode or cache configuration.
   return {
