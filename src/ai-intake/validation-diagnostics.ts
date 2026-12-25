@@ -6,7 +6,7 @@ type Reason = "json_parse_failure" | "missing_required_field" | "unexpected_fiel
   "truncated_response" | "other_contract_violation";
 
 type IssueCode = "invalid_type" | "invalid_union" | "invalid_value" | "unrecognized_keys" | "too_big" | "too_small" | "custom";
-type DiagnosticIssue = { reason: Reason; path?: string; code?: IssueCode };
+type DiagnosticIssue = { reason: Reason; path?: string; code?: IssueCode; expectedType?: string; receivedType?: string };
 export type ValidationDiagnostic = { phase: Phase; reason: Reason; issues?: DiagnosticIssue[] };
 export type ValidationResult<T> = { ok: true; data: T } | { ok: false; validation: ValidationDiagnostic };
 
@@ -23,6 +23,27 @@ const expandedFields = new Set([
 ]);
 const wireObjects = new Set(["name", "task", "quality", "mode"]);
 const maxLoggedIssues = 5;
+const wireExpectedTypes: Record<string, string> = {
+  overflow: "boolean", workloads: "array", name: "string|object|null", provider: "string|null", model: "string|null",
+  requests: "string|null", input: "string|null", output: "string|null", task: "object|null", quality: "object|null",
+  prefix: "string|null", batch: "string|null", mode: "object|null", cacheRead: "string|null",
+  cacheHit: "string|null", easy: "string|null",
+};
+
+function receivedType(value: unknown) {
+  if (value === undefined) return "missing";
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value;
+}
+
+function expectedWireType(path: readonly PropertyKey[]) {
+  const field = path.length > 2 ? String(path[2]) : String(path[0]);
+  const member = path[3];
+  if (path.length > 3 && field === "task" && member === "inferred") return "boolean";
+  if (path.length > 3 && ["name", "task", "quality", "mode"].includes(field)) return "string";
+  return wireExpectedTypes[field];
+}
 
 function schemaPath(phase: Phase, path: readonly PropertyKey[]) {
   if (path.length === 0) return "$";
@@ -117,7 +138,11 @@ export function diagnoseSchema(phase: Phase, error: z.ZodError, input: unknown):
     const details = branch?.length ? branch.slice(0, maxLoggedIssues - issues.length).map(detail =>
       ({ ...detail, path: [...issue.path, ...detail.path] })) : [issue];
     for (const detail of details) {
-      issues.push({ reason: issueReason(phase, detail, input), path: schemaPath(phase, detail.path), code: issueCode(detail.code) });
+      const expectedType = expectedWireType(detail.path);
+      const typeDetail = phase === "wire" && detail.code === "invalid_type" && expectedType
+        ? { expectedType, receivedType: receivedType(valueAt(input, detail.path)) } : {};
+      issues.push({ reason: issueReason(phase, detail, input), path: schemaPath(phase, detail.path),
+        code: issueCode(detail.code), ...typeDetail });
     }
   }
   return { phase, reason: issues[0]?.reason ?? "other_contract_violation", issues };

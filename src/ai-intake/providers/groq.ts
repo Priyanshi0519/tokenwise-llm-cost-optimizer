@@ -4,7 +4,7 @@ import { expandExtraction } from "../normalisation";
 import { intakeSystemPrompt, intakeUserMessage } from "../prompt";
 import type { Extraction } from "../schema";
 import { diagnoseSchema, validationFailure, type ValidationDiagnostic } from "../validation-diagnostics";
-import { wireSchema } from "../wire";
+import { normaliseProviderWire, wireSchema } from "../wire";
 
 export const GROQ_MODEL = "openai/gpt-oss-20b";
 const endpoint = "https://api.groq.com/openai/v1/chat/completions";
@@ -29,6 +29,7 @@ export function prepareGroqRequest(model: typeof GROQ_MODEL, description: string
   return Object.freeze({
     body: JSON.stringify(payload),
     model: payload.model,
+    description,
     descriptionBytes: new TextEncoder().encode(description).byteLength,
     maxCompletionTokens: payload.max_completion_tokens,
   });
@@ -202,7 +203,7 @@ export async function extractWithGroq(config: GroqConfig, request: PreparedGroqR
         validation: validationFailure("completion", "json_parse_failure", ["message", "content"]),
       });
     }
-    const wire = wireSchema.safeParse(content);
+    const wire = wireSchema.safeParse(normaliseProviderWire(content, request.description));
     if (!wire.success) {
       const oversized = wire.error.issues.some(issue => issue.code === "too_big" && issue.path[0] === "workloads" && issue.path.length === 1);
       return fail(oversized ? "too_many_workloads" : "invalid_output", "output_validation", {

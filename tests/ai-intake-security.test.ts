@@ -315,7 +315,7 @@ it.each([
       requests: "100,000 requests per month", input: "2,000 input tokens", output: "500 output tokens",
       task: { value: "chat", quote: "customer support chatbot", inferred: true },
       quality: { value: "must_stay_frontier", quote: "must stay at frontier quality" },
-      prefix: null, batch: "Half of our requests can be processed in batches",
+      prefix: null, batch: undefined,
     }),
     { batchEligiblePercent: "50", repeatedPrefixPercent: "0" },
     { batchEligiblePercent: "provided", repeatedPrefixPercent: "defaulted" },
@@ -345,8 +345,8 @@ const completionContent = (workload: object = controlledSupportWorkload, overflo
 
 it.each([
   ["malformed completion JSON", "completion", "json_parse_failure", "$.message.content", undefined, `{${untrustedOutput}`],
-  ["an omitted nullable key", "wire", "missing_required_field", "$.workloads[].batch", "invalid_type",
-    completionContent({ ...controlledSupportWorkload, batch: undefined })],
+  ["an omitted nullable key", "wire", "missing_required_field", "$.workloads[].cacheRead", "invalid_type",
+    completionContent({ ...controlledSupportWorkload, cacheRead: undefined })],
   ["a missing nested enum", "wire", "missing_required_field", "$.workloads[].task.value", "invalid_value",
     completionContent({ ...controlledSupportWorkload, task: { quote: untrustedOutput, inferred: true } })],
   ["an unexpected key in the object name branch", "wire", "unexpected_field", "$.workloads[].name", "unrecognized_keys",
@@ -380,7 +380,9 @@ it.each([
   expect(events()).toContainEqual(expect.objectContaining({
     stage: phase === "completion" ? "response_parse" : "output_validation",
     providerStatus: 200, dispatched: true, usageAvailable: true,
-    validation: { phase, reason, issues: [{ reason, path, ...(issueCode ? { code: issueCode } : {}) }] },
+    validation: { phase, reason, issues: [{ reason, path, ...(issueCode ? { code: issueCode } : {}),
+      ...(phase === "wire" && issueCode === "invalid_type" ? { expectedType: "string|null",
+        receivedType: _label === "a bare number" ? "number" : "missing" } : {}) }] },
   }));
   expect(Object.values(redis.rows())).toEqual([expect.stringMatching(/:reconciled:1000:500:1500:350$/)]);
   expect(groq).toHaveBeenCalledOnce();
@@ -392,8 +394,20 @@ it("caps diagnostics at five allowed paths and omits untrusted keys and values",
   const diagnostic = events().find(event => event.event === "ai_intake_diagnostic");
   expect(diagnostic.validation.issues).toEqual(["name", "provider", "model", "requests", "input"].map(field => ({
     reason: "missing_required_field", path: `$.workloads[].${field}`, code: field === "name" ? "invalid_union" : "invalid_type",
+    ...(field === "name" ? {} : { expectedType: "string|null", receivedType: "missing" }),
   })));
   expect(JSON.stringify(log.mock.calls)).not.toMatch(/PRIVATE_OUTPUT_MARKER|PRIVATE_INPUT_MARKER/);
+});
+
+it("reports expected and received wire types without logging provider values", async () => {
+  groq.mockResolvedValueOnce(output(usage, completionContent({ ...controlledSupportWorkload, input: 1000 })));
+  await check(await request(JSON.stringify({ description: controlledSupportDescription })), 422, "invalid_extraction");
+  expect(events()).toContainEqual(expect.objectContaining({
+    validation: expect.objectContaining({ issues: expect.arrayContaining([expect.objectContaining({
+      path: "$.workloads[].input", code: "invalid_type", expectedType: "string|null", receivedType: "number",
+    })]) }),
+  }));
+  expect(JSON.stringify(events())).not.toContain("1000");
 });
 
 it("diagnoses an invalid choices container and settles usage", async () => {

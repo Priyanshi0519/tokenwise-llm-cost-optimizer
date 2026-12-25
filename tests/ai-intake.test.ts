@@ -5,7 +5,7 @@ import { z } from "zod";
 import { expandExtraction, normaliseExtraction, normaliseExtractionResult } from "../src/ai-intake/normalisation";
 import { resolveIntakeModel } from "../src/ai-intake/model-resolution";
 import { extractionSchema, type ExtractedWorkload } from "../src/ai-intake/schema";
-import { wireSchema } from "../src/ai-intake/wire";
+import { normaliseProviderWire, wireSchema } from "../src/ai-intake/wire";
 import {
   addWorkload, defaultDraft, editWorkload, exampleDraft, MAX_WORKLOADS, readDraft, removeWorkload, replaceWithIntake,
   saveBrowserDraft, scrubBrowserDraft, selectModel, serialiseDraft, STORAGE_KEY,
@@ -113,6 +113,35 @@ describe("source evidence regressions", () => {
       quality: { value: "must_stay_frontier", quote: "must stay at frontier quality" },
       prefix: null, batch: "Many requests can be processed in batches",
     }))).toMatchObject({ ok: false, validation: { reason: "invalid_numeric_value", issues: [{ path: "$.workloads[].batchEligiblePercent" }] } });
+  });
+
+  it("normalises only source-backed batch and prefix representation variations", () => {
+    const batchEvidence = "Half of our requests can be processed in batches.";
+    const prefixEvidence = "Around 30 percent of each prompt is repeated.";
+    const source = `${controlledSupportDescription} ${batchEvidence} ${prefixEvidence}`;
+    const base = wireWorkload({ name: "customer support chatbot", batch: null, prefix: null });
+    const batchValues: unknown[] = [undefined, null, 50, "50", "50%",
+      { value: 50, quote: batchEvidence }, { value: 50, evidence: batchEvidence }];
+    const prefixValues: unknown[] = [undefined, null, 30, "30", "30%",
+      { value: 30, quote: prefixEvidence }, { value: 30, evidence: prefixEvidence }];
+    for (const batch of batchValues) {
+      const output = normaliseProviderWire({ overflow: false, workloads: [{ ...base, batch }] }, source);
+      expect(wireSchema.parse(output).workloads[0].batch).toBe(batchEvidence);
+    }
+    for (const prefix of prefixValues) {
+      const output = normaliseProviderWire({ overflow: false, workloads: [{ ...base, prefix }] }, source);
+      expect(wireSchema.parse(output).workloads[0].prefix).toBe(prefixEvidence);
+    }
+    expect(wireSchema.parse(normaliseProviderWire({ overflow: false,
+      workloads: [{ ...base, batchEligiblePercent: 50 }] }, source)).workloads[0].batch).toBe(batchEvidence);
+    expect(wireSchema.parse(normaliseProviderWire({ overflow: false,
+      workloads: [{ ...base, repeatedPrefixPercent: "30%" }] }, source)).workloads[0].prefix).toBe(prefixEvidence);
+    expect(wireSchema.parse(normaliseProviderWire({ overflow: false,
+      workloads: [{ ...base, batch: { value: "50%", evidence: batchEvidence } }] }, source)).workloads[0].batch).toBe(batchEvidence);
+    const unknown = normaliseProviderWire({ overflow: false, workloads: [{ ...base, batch: "share unknown" }] }, controlledSupportDescription);
+    expect(wireSchema.parse(unknown).workloads[0].batch).toBeNull();
+    expect(wireSchema.safeParse(normaliseProviderWire({ overflow: false,
+      workloads: [{ ...base, batch: 150 }] }, source)).success).toBe(false);
   });
 
   it.each([

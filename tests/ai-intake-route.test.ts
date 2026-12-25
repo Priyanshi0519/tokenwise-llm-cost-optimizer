@@ -90,7 +90,8 @@ describe("POST /api/ai-intake", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(reserve).toHaveBeenCalledWith(expect.any(Request), {
-      body: expect.any(String), model: GROQ_MODEL, descriptionBytes: Buffer.byteLength(description), maxCompletionTokens: MAX_COMPLETION_TOKENS,
+      body: expect.any(String), model: GROQ_MODEL, description, descriptionBytes: Buffer.byteLength(description),
+      maxCompletionTokens: MAX_COMPLETION_TOKENS,
     });
     expect(extract.mock.calls[0][1]).toBe(reserve.mock.calls[0][1]);
     expect(reserve.mock.invocationCallOrder[0]).toBeLessThan(extract.mock.invocationCallOrder[0]);
