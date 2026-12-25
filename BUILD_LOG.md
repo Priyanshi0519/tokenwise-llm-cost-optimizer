@@ -121,3 +121,72 @@ Another decision was to use Brevo instead of the initially considered email serv
 **Tomorrow:**
 
 Investigate the Groq request rejection after the retained quota reservations expire. Verify successful live AI extraction, human review and multi-workload handling. Continue the mandatory business documentation, customer research and final deployment preparation.
+
+## Day 4 — 2026-12-24
+
+**Hours worked:** 8 (approximate)
+
+**Shipped today:**
+
+- Resolved Groq API response-format incompatibilities by replacing strict JSON Schema mode with JSON Object Mode and retaining server-side validation.
+- Improved extraction prompts with explicit field definitions, source evidence requirements and representative examples.
+- Successfully verified live AI-assisted workload extraction, human confirmation and usage reconciliation.
+- Tested multi-workload calculations, task-specific quality requirements and browser draft persistence.
+- Verified GitHub Actions workflow execution.
+- Improved responsive layouts, accessibility, provenance indicators, review states and report presentation.
+- Prepared go-to-market strategy, unit economics, product metrics and engineering retrospective documentation.
+
+**Learned:**
+
+- Provider support for structured outputs does not necessarily guarantee compatibility with every JSON Schema construct.
+- Successful API responses still require application-level validation before their contents can be trusted.
+- Automated tests and real integration tests serve different purposes, particularly when working with nondeterministic LLM responses.
+- Product development involves more than implementation. Customer acquisition, pricing, conversion metrics and usability also influence whether a product delivers meaningful value.
+
+**Stuck on:**
+
+Groq initially rejected the structured response format. Switching to JSON Object Mode resolved the provider-level error, but extraction validation continued to require adjustments. I investigated the request contract, improved diagnostics and eventually verified a successful live extraction.
+
+**Tomorrow:**
+
+Complete the final correctness and security review, address significant findings, deploy the application and verify the production integrations.
+
+---
+
+## Day 5 — 2026-12-25
+
+**Hours worked:** 8 (approximate)
+
+**Shipped today:**
+
+- Corrected floating-point cache allocation errors, monthly storage-hour validation and savings classification around CTA thresholds.
+- Strengthened extraction evidence validation and browser draft privacy.
+- Improved public report integrity checks, routing transparency and historical report compatibility.
+- Applied the version 2 public report database migration.
+- Integrated Cloudflare Turnstile to protect public lead submissions against automated abuse.
+- Deployed TokenWise to Vercel and configured production environment variables.
+- Verified live report persistence, Turnstile verification, transactional email delivery, public report access and dynamic Open Graph images.
+- Redesigned AI extraction validation to preserve useful fields when individual values cannot be verified.
+- Verified the revised AI-assisted workflow in production, including manual correction and human confirmation.
+- Completed mobile Lighthouse testing and added production screenshots to the README.
+- Completed the final automated verification with 758 passing tests and one intentionally skipped opt-in Redis integration test.
+
+**Learned:**
+
+- Floating-point arithmetic can affect financial calculations and threshold-based product decisions even when the numerical difference appears insignificant.
+- Strict all-or-nothing validation is not always appropriate for AI-assisted interfaces. Preserving verified fields and requesting clarification for uncertain values can provide a better user experience without compromising calculation correctness.
+- Production deployment introduces additional concerns such as trusted origins, environment configuration, bot protection and external service connectivity.
+- A large automated test suite does not guarantee reliable behaviour from an external LLM. Real integration testing remains necessary.
+- Security controls should be proportionate to the risks of the feature while maintaining a usable customer experience.
+
+**Stuck on:**
+
+The most time-consuming issue was production AI extraction. Groq returned successful responses, but individual fields repeatedly failed our strict validation pipeline. Initially, I addressed these failures separately. This proved insufficient because the underlying architecture treated formatting, evidence validation and workload usability as a single pass-or-fail contract.
+
+I redesigned the pipeline to retain verified fields, leave uncertain values editable and require explicit human confirmation before calculation. Production testing confirmed that the revised approach produces useful drafts, although occasional manual corrections remain necessary.
+
+The initial Vercel deployment also failed because of an incorrect output directory override. Removing the override resolved the deployment issue.
+
+**Tomorrow:**
+
+Record the product demonstration, review all required documentation, complete the final build-log entry, verify submission links and prepare the assignment for submission.
