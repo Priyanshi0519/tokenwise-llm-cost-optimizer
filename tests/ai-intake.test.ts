@@ -81,6 +81,40 @@ describe("source evidence regressions", () => {
     expect(Object.values(input.data.intake)[0]).toMatchObject({ fields: { monthlyRequests: "inferred" }, requestBasis: { basis: "day" } });
   });
 
+  it("expands a half batch share and rejects a contradictory numeric share", () => {
+    const source = "We use OpenAI GPT-6.2 Sol for a customer support chatbot. We make 100,000 requests per month with 2,000 input tokens and 500 output tokens per request. We must stay at frontier quality. Half of our requests can be processed in batches.";
+    const valid = fromWire(source, wireWorkload({
+      name: "customer support chatbot",
+      requests: "100,000 requests per month", input: "2,000 input tokens", output: "500 output tokens",
+      task: { value: "chat", quote: "customer support chatbot", inferred: true },
+      quality: { value: "must_stay_frontier", quote: "must stay at frontier quality" },
+      prefix: null, batch: "Half of our requests can be processed in batches",
+    }));
+    expect(valid).toMatchObject({ ok: true, data: { workloads: [{ batchEligiblePercent: "50", repeatedPrefixPercent: "0" }] } });
+    const numericSource = source.replace("Half of our requests can be processed in batches", "25% of our requests can be processed in batches");
+    expect(fromWire(numericSource, wireWorkload({
+      name: "customer support chatbot", requests: "100,000 requests per month",
+      input: "2,000 input tokens", output: "500 output tokens",
+      task: { value: "chat", quote: "customer support chatbot", inferred: true },
+      quality: { value: "must_stay_frontier", quote: "must stay at frontier quality" },
+      prefix: null, batch: "25% of our requests can be processed in batches",
+    }))).toMatchObject({ ok: true, data: { workloads: [{ batchEligiblePercent: "25", repeatedPrefixPercent: "0" }] } });
+    expect(fromWire(source, wireWorkload({
+      name: "customer support chatbot",
+      requests: "100,000 requests per month", input: "2,000 input tokens", output: "500 output tokens",
+      task: { value: "chat", quote: "customer support chatbot", inferred: true },
+      quality: { value: "must_stay_frontier", quote: "must stay at frontier quality" },
+      prefix: null, batch: "Half of our requests, or 25%, can be processed in batches",
+    }))).toMatchObject({ ok: false, validation: { reason: "invalid_numeric_value", issues: [{ path: "$.workloads[].batchEligiblePercent" }] } });
+    expect(fromWire(source, wireWorkload({
+      name: "customer support chatbot",
+      requests: "100,000 requests per month", input: "2,000 input tokens", output: "500 output tokens",
+      task: { value: "chat", quote: "customer support chatbot", inferred: true },
+      quality: { value: "must_stay_frontier", quote: "must stay at frontier quality" },
+      prefix: null, batch: "Many requests can be processed in batches",
+    }))).toMatchObject({ ok: false, validation: { reason: "invalid_numeric_value", issues: [{ path: "$.workloads[].batchEligiblePercent" }] } });
+  });
+
   it.each([
     ["batch or standard", "batch"], ["not batch", "batch"], ["we can use batch", "batch"],
     ["batch eligible", "batch"], ["we do not currently use batch", "batch"], ["batch is disabled", "batch"],

@@ -101,7 +101,7 @@ through the production intake path. The expected draft has OpenAI GPT-6.2 Sol, 1
 requests, 1,000 input and 200 output tokens per request, chat and good-enough quality.
 Name and task are marked inferred. Cache reads, hit rate and routing share stay missing.
 Prefix and batch eligibility default to 0%, processing defaults to standard, and review stays
-pending. The exact serialized request estimates 1,257 input tokens plus 2,048 generation tokens.
+pending. The exact serialized request estimates 1,418 input tokens plus 2,048 generation tokens.
 
 Invalid fixtures cover malformed JSON and choices, incomplete fields, extra nested keys, wrong types,
 unsupported task and quality enums, invalid numeric quotes and bounds, ungrounded evidence,

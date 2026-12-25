@@ -307,6 +307,37 @@ it("returns an unreviewed draft for the exact controlled customer-support descri
   expect(groq).toHaveBeenCalledOnce();
 });
 
+it.each([
+  [
+    "We use OpenAI GPT-6.2 Sol for a customer support chatbot. We make 100,000 requests per month with 2,000 input tokens and 500 output tokens per request. We must stay at frontier quality. Half of our requests can be processed in batches.",
+    wireWorkload({
+      name: "customer support chatbot",
+      requests: "100,000 requests per month", input: "2,000 input tokens", output: "500 output tokens",
+      task: { value: "chat", quote: "customer support chatbot", inferred: true },
+      quality: { value: "must_stay_frontier", quote: "must stay at frontier quality" },
+      prefix: null, batch: "Half of our requests can be processed in batches",
+    }),
+    { batchEligiblePercent: "50", repeatedPrefixPercent: "0" },
+    { batchEligiblePercent: "provided", repeatedPrefixPercent: "defaulted" },
+  ],
+  [
+    controlledSupportDescription,
+    controlledSupportWorkload,
+    { batchEligiblePercent: "0", repeatedPrefixPercent: "0" },
+    { batchEligiblePercent: "defaulted", repeatedPrefixPercent: "defaulted" },
+  ],
+] as const)("accepts the TW-03 batch contract for a representative description", async (description, synthetic, values, provenance) => {
+  groq.mockResolvedValueOnce(output(usage, JSON.stringify({ overflow: false, workloads: [synthetic] })));
+  const response = await request(JSON.stringify({ description }));
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body).toMatchObject({ ok: true, draft: { workloads: [{ ...values }] } });
+  const [line] = body.draft.workloads;
+  expect(body.draft.intake[line.id]).toMatchObject({ reviewed: false, fields: provenance });
+  expect(Object.values(redis.rows())).toEqual([expect.stringMatching(/:reconciled:1000:500:1500:350$/)]);
+  expect(groq).toHaveBeenCalledOnce();
+});
+
 const untrustedOutput = "PRIVATE_OUTPUT_MARKER";
 const untrustedInput = "PRIVATE_INPUT_MARKER";
 const completionContent = (workload: object = controlledSupportWorkload, overflow = false) =>

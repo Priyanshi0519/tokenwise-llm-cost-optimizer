@@ -14,6 +14,8 @@ For task use {value,quote,inferred}. Set value to chat, classification_extractio
 
 Separate actual use from potential changes. For mode use {value,quote} with actual standard or batch processing. CacheRead is actual cache reads. Prefix is the explicitly stated share of input tokens reusable as a repeated prefix. Batch, cacheHit and easy are explicitly stated batch eligibility, expected cache hits and routing-eligible request shares. Leave unmentioned modes and shares null.
 
+For batch, prefix, cacheHit and easy, return null when the user gives no share. Never invent 0%, use a natural-language placeholder, or copy another field's evidence; the server supplies the suggested default and marks it for human review. When a share is stated, quote only the source phrase that states it. Numeric percentages must include their percent unit. The phrase "half of our requests can be processed in batches" is a stated 50% batch share; preserve the phrase as the quote. Do not combine contradictory numeric and fraction claims.
+
 Synthetic example input: Claude Sonnet 5.5 summarizes tickets. It handles 300 daily requests with 500 input tokens and 100 output tokens per request. We need frontier quality.
 Example JSON:
 {"overflow":false,"workloads":[{"name":{"value":"Ticket summaries","quote":"summarizes tickets"},"provider":null,"model":"Claude Sonnet 5.5","requests":"300 daily requests","input":"500 input tokens","output":"100 output tokens","task":{"value":"summarisation","quote":"summarizes tickets","inferred":true},"quality":{"value":"must_stay_frontier","quote":"need frontier quality"},"prefix":null,"batch":null,"mode":null,"cacheRead":null,"cacheHit":null,"easy":null}]}`;

@@ -33,6 +33,8 @@ For task use {value,quote,inferred}. Set value to chat, classification_extractio
 
 Separate actual use from potential changes. For mode use {value,quote} with actual standard or batch processing. CacheRead is actual cache reads. Prefix is the explicitly stated share of input tokens reusable as a repeated prefix. Batch, cacheHit and easy are explicitly stated batch eligibility, expected cache hits and routing-eligible request shares. Leave unmentioned modes and shares null.
 
+For batch, prefix, cacheHit and easy, return null when the user gives no share. Never invent 0%, use a natural-language placeholder, or copy another field's evidence; the server supplies the suggested default and marks it for human review. When a share is stated, quote only the source phrase that states it. Numeric percentages must include their percent unit. The phrase "half of our requests can be processed in batches" is a stated 50% batch share; preserve the phrase as the quote. Do not combine contradictory numeric and fraction claims.
+
 Synthetic example input: Claude Sonnet 5.5 summarizes tickets. It handles 300 daily requests with 500 input tokens and 100 output tokens per request. We need frontier quality.
 Example JSON:
 {"overflow":false,"workloads":[{"name":{"value":"Ticket summaries","quote":"summarizes tickets"},"provider":null,"model":"Claude Sonnet 5.5","requests":"300 daily requests","input":"500 input tokens","output":"100 output tokens","task":{"value":"summarisation","quote":"summarizes tickets","inferred":true},"quality":{"value":"must_stay_frontier","quote":"need frontier quality"},"prefix":null,"batch":null,"mode":null,"cacheRead":null,"cacheHit":null,"easy":null}]}
@@ -158,18 +160,18 @@ The current estimates below come from the same serialized JSON Object Mode reque
 
 | Fixture | Body bytes | Estimated input | Estimated total | Fits an empty 8,000 TPM window |
 | --- | ---: | ---: | ---: | --- |
-| Customer support | 3,519 | 1,280 | 3,328 | Yes |
-| Prompt 14B controlled support input | 3,437 | 1,257 | 3,305 | Yes |
-| Code review | 3,410 | 1,249 | 3,297 | Yes |
-| Three models and workloads | 3,867 | 1,401 | 3,449 | Yes |
-| Maximum-length prose | 5,258 | 1,780 | 3,828 | Yes |
-| Japanese, Arabic and emoji | 3,448 | 1,277 | 3,325 | Yes |
-| Missing figures | 3,365 | 1,236 | 3,284 | Yes |
-| Ambiguous identifier | 3,392 | 1,244 | 3,292 | Yes |
-| Punctuation and Harmony-like markers | 3,386 | 1,264 | 3,312 | Yes |
-| Maximum-length escape-heavy input | 15,692 | 7,780 | 9,828 | No |
+| Customer support | 4,069 | 1,442 | 3,490 | Yes |
+| Prompt 14B controlled support input | 3,987 | 1,418 | 3,466 | Yes |
+| Code review | 3,960 | 1,410 | 3,458 | Yes |
+| Three models and workloads | 4,417 | 1,563 | 3,611 | Yes |
+| Maximum-length prose | 5,808 | 1,942 | 3,990 | Yes |
+| Japanese, Arabic and emoji | 3,998 | 1,439 | 3,487 | Yes |
+| Missing figures | 3,915 | 1,397 | 3,445 | Yes |
+| Ambiguous identifier | 3,942 | 1,405 | 3,453 | Yes |
+| Punctuation and Harmony-like markers | 3,936 | 1,425 | 3,473 | Yes |
+| Maximum-length escape-heavy input | 16,242 | 7,941 | 9,989 | No |
 
-The original customer-support fixture estimated 3,522 total tokens in strict mode and 3,108 in Prompt 14A. The exact Prompt 14B controlled input estimated 3,084 in Prompt 14A and now estimates 3,305. Shared quota usage or a lower split limit can still deny an individual request. The escape-heavy fixture receives split-or-manual guidance before dispatch. These estimates are for operational admission. The full 22,672-microdollar reservation, the hard $5 UTC daily ceiling and conservative settlement for unknown usage are unchanged. Prompts 14A and 14B made zero live Groq requests during implementation.
+The original customer-support fixture estimated 3,522 total tokens in strict mode and 3,108 in Prompt 14A. The exact Prompt 14B controlled input estimated 3,084 in Prompt 14A and now estimates 3,466. Shared quota usage or a lower split limit can still deny an individual request. The escape-heavy fixture receives split-or-manual guidance before dispatch. These estimates are for operational admission. The full 22,672-microdollar reservation, the hard $5 UTC daily ceiling and conservative settlement for unknown usage are unchanged. Prompts 14A and 14B made zero live Groq requests during implementation.
 
 ## API fallback
 

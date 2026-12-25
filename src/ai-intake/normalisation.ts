@@ -43,7 +43,8 @@ function supportsCategory(
 
 function statedNumber(evidence: string, percentage: boolean) {
   const matches = [...evidence.matchAll(quantity)];
-  if (!matches.length && percentage && /\bhalf\b/i.test(evidence)) return 50;
+  const saysHalf = percentage && /\bhalf\b/i.test(evidence);
+  if (!matches.length && saysHalf) return 50;
   if (matches.length !== 1 || /\d\s*[–—-]|\d\s*\/\s*\d|\b(?:between|to)\s+\d/i.test(evidence)) return null;
   if (/(?:[+\-−]|\b(?:plus|minus|negative))\s*$/i.test(evidence.slice(0, matches[0].index))) return null;
   const [, raw, unit] = matches[0];
@@ -52,7 +53,8 @@ function statedNumber(evidence: string, percentage: boolean) {
   if (!percentage && /%|\bpercent\b|\bper cent\b/i.test(evidence)) return null;
   const [whole, fraction = ""] = raw.replaceAll(",", "").split(".");
   if (!percentage && /[1-9]/.test(fraction.slice(power))) return null;
-  return Number(`${whole}${fraction}e${power - fraction.length}`);
+  const value = Number(`${whole}${fraction}e${power - fraction.length}`);
+  return saysHalf && value !== 50 ? null : value;
 }
 
 function statedBasis(evidence: string) {
