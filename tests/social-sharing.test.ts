@@ -7,6 +7,8 @@ import { metadata as reportLayoutMetadata } from "@/app/report/[publicId]/layout
 import { publicReportSchema, type PublicReport } from "@/leads/public-report-schema";
 import { landingMetadata } from "@/social/metadata";
 import { reportPreview } from "@/social/report-preview";
+import { optimisePortfolio } from "@/optimisation";
+import { projectPublicReport } from "@/leads/public-report";
 import fixture from "./fixtures/social-report.json";
 
 vi.mock("server-only", () => ({}));
@@ -34,6 +36,23 @@ const large = {
   ...report.totals, currentMonthlyCost: 987654321098765.43, operationalMonthlyCost: 876543210987654.32,
   monthlySavings: 111111110111111.11, annualSavings: 1333333321333333.32, savingsPercentage: 11.25,
 };
+
+function historicalWithTotals(currentMonthlyCost: number, operationalMonthlyCost: number) {
+  const monthlySavings = currentMonthlyCost - operationalMonthlyCost;
+  const totals = {
+    currentMonthlyCost, currentAnnualCost: currentMonthlyCost * 12,
+    operationalMonthlyCost, operationalAnnualCost: operationalMonthlyCost * 12,
+    monthlySavings, annualSavings: monthlySavings * 12,
+    savingsPercentage: currentMonthlyCost === 0 ? null : monthlySavings / currentMonthlyCost * 100,
+    attribution: { modelSwitch: 0, routing: 0, caching: 0, batching: monthlySavings },
+  };
+  const [line] = fixture.report.workloads;
+  return { ...fixture, report: {
+    ...fixture.report, totals: { ...totals, conditionalCommitmentSavings: 0, conditionalFinalMonthlyCost: operationalMonthlyCost },
+    workloads: [{ ...line, totals, selectedPlan: { ...line.selectedPlan, monthlyCost: operationalMonthlyCost },
+      commitment: { ...line.commitment, monthlySavings: 0, finalMonthlyCost: operationalMonthlyCost } }],
+  } };
+}
 
 function database(payload: unknown = fixture, status = 200) {
   const mock = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(payload, { status }));
@@ -88,7 +107,7 @@ describe("social metadata", () => {
   });
 
   it("describes a saved zero-savings result without implying a positive saving", async () => {
-    database({ ...fixture, report: { ...report, totals: zero } });
+    database(historicalWithTotals(900, 900));
     expect(await generateMetadata(params())).toMatchObject({
       title: { absolute: "No projected annual AI savings | TokenWise" },
       alternates: { canonical: reportUrl },
@@ -149,9 +168,11 @@ describe("financial preview", () => {
   });
 
   it.each([
-    ["regression", report.totals], ["zero-savings", zero], ["large", large], ["unavailable-percentage", baseless],
-  ] as const)("renders the %s report through the real PNG handler", async (name, totals) => {
-    const fetcher = database({ ...fixture, report: { ...report, totals } });
+    ["regression", fixture], ["zero-savings", historicalWithTotals(900, 900)],
+    ["large", historicalWithTotals(large.currentMonthlyCost, large.operationalMonthlyCost)],
+    ["unavailable-percentage", historicalWithTotals(0, 0)],
+  ] as const)("renders the %s report through the real PNG handler", async (name, payload) => {
+    const fetcher = database(payload);
     const response = await reportImage(request, params());
     expect(response.headers.get("Cache-Control")).toBe("private, no-store, max-age=0");
     expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
@@ -165,6 +186,23 @@ describe("financial preview", () => {
     await checkPng(landingImage(), "landing");
     expect(fetcher).not.toHaveBeenCalled();
   });
+
+  it("renders version 2 routed metadata and PNG without publishing the routing assumptions in previews", async () => {
+    const result = optimisePortfolio([{
+      id: "private", modelKey: "openai:gpt-6.2-sol", monthlyRequests: 100_000, inputTokensPerRequest: 2000,
+      outputTokensPerRequest: 500, taskType: "code_generation", qualityRequirement: "must_stay_frontier",
+      repeatedPrefixPercent: 0, batchEligiblePercent: 50,
+      assumptions: { easyRequestPercent: 25, easyQualityRequirement: "cheapest_that_works", monthlyRoutingOverhead: 3 },
+    }]);
+    if (result.kind !== "success") throw new Error("Expected report fixture");
+    const routed = projectPublicReport(result);
+    database({ schemaVersion: routed.schemaVersion, report: routed });
+    expect(await generateMetadata(params())).toMatchObject({
+      openGraph: { images: [{ url: imageUrl }] },
+      title: { absolute: "$4,587.75 in projected annual AI savings | TokenWise" },
+    });
+    await checkPng(await reportImage(request, params()), "routed-v2");
+  });
 });
 
 describe("unavailable social previews", () => {
@@ -177,7 +215,7 @@ describe("unavailable social previews", () => {
 
   it.each([
     ["missing", null, 200, 404],
-    ["unsupported", { ...fixture, schemaVersion: 2 }, 200, 404],
+    ["unsupported", { ...fixture, schemaVersion: 3 }, 200, 404],
     ["malformed", { ...fixture, report: { ...report, totals: {} } }, 200, 404],
     ["private", { ...fixture, report: { ...report, email: "private@example.net", company: "Private Company" } }, 200, 404],
     ["temporary failure", { message: "internal upstream detail" }, 503, 503],

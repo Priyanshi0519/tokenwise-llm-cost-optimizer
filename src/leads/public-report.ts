@@ -1,7 +1,7 @@
 import { snapshot } from "@/catalogue/snapshot";
 import { getModelByKey } from "@/catalogue/models";
 import type { PortfolioOptimisationResult } from "@/optimisation/types";
-import { publicReportSchema, reportSchemaVersion, type reportTotalFields, type PublicReport } from "./public-report-schema";
+import { publicReportSchema, reportSchemaVersion, type reportTotalFields, type CurrentPublicReport, type PublicReport } from "./public-report-schema";
 
 export { publicReportSchema, reportSchemaVersion, type PublicReport } from "./public-report-schema";
 
@@ -13,8 +13,8 @@ function projectTotals(value: Pick<PublicReport["totals"], keyof typeof reportTo
     monthlySavings, annualSavings, savingsPercentage, attribution: { modelSwitch, routing, caching, batching } };
 }
 
-export function projectPublicReport(result: Extract<PortfolioOptimisationResult, { kind: "success" }>): PublicReport {
-  return publicReportSchema.parse({
+export function projectPublicReport(result: Extract<PortfolioOptimisationResult, { kind: "success" }>): CurrentPublicReport {
+  const report = publicReportSchema.parse({
     schemaVersion: reportSchemaVersion, catalogueAsOf: result.pricingSnapshotDate,
     catalogueVerifiedAt: snapshot.pricing.verifiedAt, currency: "USD",
     totals: {
@@ -35,14 +35,24 @@ export function projectPublicReport(result: Extract<PortfolioOptimisationResult,
         const model = getModelByKey(key);
         if (model) pricingSources.add(model.pricingSourceUrl);
       }
-      const project = ({ monthlyCost, strategies, segments }: typeof line.selectedPlan) => ({
+      const project = ({ monthlyCost, strategies, segments, routing }: typeof line.selectedPlan) => ({
         monthlyCost, strategies,
-        segments: segments.map(({ cost, role, cacheBasis }) => ({
+        routing: routing && {
+          easyModelKey: routing.easyModelKey, complexModelKey: routing.complexModelKey,
+          easyRequests: routing.easyRequests, complexRequests: routing.complexRequests,
+          easyQualityRequirement: line.suppliedAssumptions.easyQualityRequirement ?? qualityRequirement,
+          monthlyOverhead: routing.monthlyOverhead,
+        },
+        segments: segments.map(({ cost, role, cacheBasis, monthlyCost, routingOverhead }) => ({
           modelKey: cost.modelKey, mode: cost.processingMode, role, cacheBasis,
+          monthlyRequests: cost.monthlyRequests, monthlyCost, routingOverhead,
         })),
       });
       return {
         label: `Workload ${index + 1}`, modelKey, taskType, qualityRequirement,
+        monthlyRequests: line.workload.monthlyRequests,
+        baselineQualityCompliant: line.baselineQualityCompliant,
+        accountingOnlyBaseline: !line.baselineQualityCompliant && selectedPlan.strategies.length === 0,
         totals: projectTotals(line), selectedPlan: project(selectedPlan),
         conditionalRouting: line.conditionalRouting && project(line.conditionalRouting),
         commitment: { status, discount, monthlySavings, finalMonthlyCost },
@@ -53,4 +63,6 @@ export function projectPublicReport(result: Extract<PortfolioOptimisationResult,
       };
     }),
   });
+  if (report.schemaVersion !== reportSchemaVersion) throw new Error("Unexpected projected report version");
+  return report;
 }

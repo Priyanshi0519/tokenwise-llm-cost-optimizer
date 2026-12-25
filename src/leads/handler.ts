@@ -10,6 +10,7 @@ import type { SaveLead } from "./supabase";
 import type { DeliverReport } from "./deliver-report";
 import { publicReportUrl } from "./app-origin";
 import type { EmailStatus } from "./delivery-contract";
+import type { CurrentPublicReport } from "./public-report-schema";
 
 function reply(status: number, code: string, retryAfter?: number) {
   const headers = new Headers({ "Cache-Control": "no-store" });
@@ -54,7 +55,12 @@ export async function handleLead(request: Request, dependencies: {
 
   const { result, classification } = calculatePortfolio(submission);
   if (result.kind !== "success" || classification === "incomplete") return reply(422, "report_unresolved");
-  const report = projectPublicReport(result);
+  let report: CurrentPublicReport;
+  try {
+    report = projectPublicReport(result);
+  } catch {
+    return reply(422, "report_unresolved");
+  }
   if ((await reviewedReport(report)).digest !== reviewed.digest || intentByClassification[classification] !== contact.intent) {
     return reply(409, "report_version_mismatch");
   }

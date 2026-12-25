@@ -16,9 +16,12 @@ import { savedReportSchema } from "@/leads/delivery-contract";
 import { dailyEmailLimit, reportEmailLimiter } from "@/leads/email-limit";
 import { reportEmail } from "@/leads/email-template";
 import { maxPublicReportResponseBytes, readPublicReport } from "@/leads/read-public-report";
-import { projectPublicReport } from "@/leads/public-report";
+import { projectPublicReport, publicReportSchema, type PublicReport } from "@/leads/public-report";
+import { optimisePortfolio, type OptimisationPreferences, type PortfolioWorkload } from "@/optimisation";
+import { landingMetadata, savedReportMetadata } from "@/social/metadata";
 import type { SavedLead } from "@/leads/supabase";
 import { fakeRedis } from "./fixtures/redis";
+import historicalFixture from "./fixtures/social-report.json";
 
 vi.mock("server-only", () => ({}));
 
@@ -42,7 +45,7 @@ const recipient = "recipient@example.net";
 const { result } = calculatePortfolio(validateDraft(exampleDraft()).submission!);
 if (result.kind !== "success") throw new Error("Expected a complete report fixture");
 const report = { ...projectPublicReport(result), catalogueAsOf: "2024-01-10", catalogueVerifiedAt: "2024-02-01" };
-const envelope = { schemaVersion: 1, report };
+const envelope = { schemaVersion: report.schemaVersion, report };
 const saved: SavedLead = { status: "saved", publicId, created: true, emailStatus: null };
 const mockJson = (value: unknown, status = 200) => vi.fn<typeof fetch>().mockImplementation(
   async () => Response.json(value, { status }),
@@ -61,19 +64,39 @@ describe("public report retrieval and privacy", () => {
 
   it("keeps archived Sonnet 5.5 estimates readable after the active legacy correction", async () => {
     const modelKey = "anthropic:claude-sonnet-5-5";
-    const [line] = report.workloads;
-    const archived = { ...report, workloads: [{
+    const [line] = historicalFixture.report.workloads;
+    const archived = { ...historicalFixture.report, workloads: [{
       ...line, modelKey, selectedPlan: { ...line.selectedPlan,
         segments: line.selectedPlan.segments.map(segment => ({ ...segment, modelKey })),
       },
     }] };
-    const result = await readPublicReport(publicId, env, mockJson({ ...envelope, report: archived }));
+    const result = await readPublicReport(publicId, env, mockJson({ schemaVersion: 1, report: archived }));
     expect(result).toEqual({ status: "found", report: archived });
     if (result.status !== "found") throw new Error("Expected archived report");
     const markup = renderToStaticMarkup(createElement(SavedReportDashboard, { report: result.report }));
     expect(markup).toContain(modelKey);
     expect(markup).toContain("$2,700");
     expect(markup).toContain("2024-02-01");
+  });
+
+  it("keeps a removed model readable from a historical catalogue and flags missing routing details", async () => {
+    const old = historicalFixture.report;
+    const [original] = old.workloads;
+    const archived = { ...old, workloads: [{
+      ...original, modelKey: "openai:gpt-4o", alternatives: [],
+      pricingSources: ["https://openai.com/api/pricing/"],
+      selectedPlan: { monthlyCost: 675, strategies: ["routing"], segments: [
+        { modelKey: "openai:gpt-4o", role: "complex", mode: "standard", cacheBasis: "none" },
+        { modelKey: "openai:gpt-4o-mini", role: "easy", mode: "standard", cacheBasis: "none" },
+      ] },
+    }] };
+    const stored = await readPublicReport(publicId, env, mockJson({ schemaVersion: 1, report: archived }));
+    if (stored.status !== "found") throw new Error("Expected historical report");
+    const markup = renderToStaticMarkup(createElement(SavedReportDashboard, { report: stored.report }));
+    expect(markup).toContain("openai:gpt-4o-mini");
+    expect(markup).toContain("does not record easy-route quality or request allocations");
+    expect(markup).toContain("does not record baseline quality compliance");
+    expect(stored.report).toEqual(archived);
   });
 
   it.each(["invalid", "00000000-0000-0000-0000-000000000000", publicId + "/extra"])(
@@ -87,7 +110,8 @@ describe("public report retrieval and privacy", () => {
   it("distinguishes a missing report from database failure and unsupported versions", async () => {
     expect(await readPublicReport(publicId, env, mockJson(null))).toEqual({ status: "not_found" });
     expect(await readPublicReport(publicId, env, mockJson(null, 503))).toEqual({ status: "unavailable" });
-    expect(await readPublicReport(publicId, env, mockJson({ ...envelope, schemaVersion: 2 }))).toEqual({ status: "unsupported" });
+    expect(await readPublicReport(publicId, env, mockJson({ ...envelope, schemaVersion: 3 }))).toEqual({ status: "unsupported" });
+    expect(await readPublicReport(publicId, env, mockJson({ ...envelope, schemaVersion: 1 }))).toEqual({ status: "invalid_report" });
     const oversized = mockJson({ ...envelope, padding: "x".repeat(maxPublicReportResponseBytes) });
     expect(await readPublicReport(publicId, env, oversized)).toEqual({ status: "unavailable" });
   });
@@ -102,7 +126,7 @@ describe("public report retrieval and privacy", () => {
   it("rejects malformed envelopes, unsafe pricing links and unsupported nested shapes", async () => {
     for (const value of [
       { ...envelope, submissionId: randomUUID() },
-      { ...envelope, report: { ...report, schemaVersion: 2 } },
+      { ...envelope, report: { ...report, schemaVersion: 3 } },
       { ...envelope, report: { ...report, totals: { ...report.totals, monthlySavings: "225" } } },
       { ...envelope, report: { ...report, workloads: [{ ...report.workloads[0], pricingSources: ["javascript:alert(1)"] }] } },
     ]) {
@@ -123,11 +147,122 @@ describe("public report retrieval and privacy", () => {
   });
 });
 
+const baseWorkload = validateDraft(exampleDraft()).submission!.workloads[0];
+function projected(patch: Partial<PortfolioWorkload> = {}, preferences?: OptimisationPreferences) {
+  const result = optimisePortfolio([{ ...baseWorkload, ...patch }], preferences);
+  if (result.kind !== "success") throw new Error("Expected a priced report");
+  return projectPublicReport(result);
+}
+const savedMarkup = (report: PublicReport) => renderToStaticMarkup(createElement(SavedReportDashboard, { report }));
+const relaxed = () => projected({
+  id: "private workload identifier",
+  assumptions: { easyRequestPercent: 25, easyQualityRequirement: "cheapest_that_works", monthlyRoutingOverhead: 3 },
+});
+
+describe("version 2 quality and financial integrity", () => {
+  it("publishes the relaxed Sol and Luna routing assumptions and excludes private identifiers", () => {
+    const report = relaxed();
+    expect(report.schemaVersion).toBe(2);
+    expect(report.workloads[0]).toMatchObject({
+      qualityRequirement: "must_stay_frontier", baselineQualityCompliant: true, accountingOnlyBaseline: false,
+      monthlyRequests: 100_000, conditionalRouting: null,
+      selectedPlan: { monthlyCost: 517.6875, routing: {
+        easyRequests: 25_000, complexRequests: 75_000, easyQualityRequirement: "cheapest_that_works",
+        easyModelKey: "openai:gpt-6-luna", complexModelKey: "openai:gpt-6.2-sol", monthlyOverhead: 3,
+      } },
+    });
+    expect(JSON.stringify(report)).not.toContain("private workload identifier");
+    expect(savedMarkup(report)).toContain("Relaxed easy-route quality requirement: Cheapest that works");
+    expect(savedMarkup(report)).toContain("25,000 easy requests and 75,000 complex requests per month");
+  });
+
+  it("separates an illustrative routing scenario and retains the primary minimum when it applies", () => {
+    const report = projected();
+    const [line] = report.workloads;
+    expect(line.baselineQualityCompliant).toBe(true);
+    expect(line.selectedPlan.routing).toBeNull();
+    expect(line.conditionalRouting?.routing).toMatchObject({
+      easyQualityRequirement: "must_stay_frontier", easyRequests: 30_000, complexRequests: 70_000,
+    });
+    expect(report.totals.operationalMonthlyCost).toBe(675);
+    expect(savedMarkup(report)).toContain("Hypothetical routing");
+    expect(savedMarkup(report)).not.toContain("Relaxed easy-route quality");
+    const operational = projected({ modelKey: "openai:gpt-6.3-astra", assumptions: { easyRequestPercent: 25 },
+      qualityRequirement: "good_enough_is_fine", taskType: "chat" }, { allowModelSwitch: false });
+    expect(operational.workloads[0].selectedPlan.routing).toMatchObject({ easyQualityRequirement: "good_enough_is_fine" });
+  });
+
+  it("marks Luna retained under a Frontier coding requirement as accounting only", () => {
+    const report = projected({ modelKey: "openai:gpt-6-luna" });
+    expect(report.workloads[0]).toMatchObject({ baselineQualityCompliant: false, accountingOnlyBaseline: true });
+    expect(savedMarkup(report)).toContain("The retained baseline is for accounting only");
+  });
+
+  it.each([
+    ["negative expenditure", (p: ReturnType<typeof relaxed>) => { p.totals.currentMonthlyCost = -1; }],
+    ["monthly savings", p => { p.workloads[0].totals.monthlySavings += 1; }],
+    ["annual savings", p => { p.totals.annualSavings += 1; }],
+    ["savings percentage", p => { p.workloads[0].totals.savingsPercentage = 99; }],
+    ["portfolio and workload mismatch", p => { p.workloads.push({ ...p.workloads[0], label: "Workload 2" }); }],
+    ["request allocation", p => { p.workloads[0].selectedPlan.segments[0].monthlyRequests++; }],
+    ["unsafe allocation", p => { p.workloads[0].selectedPlan.segments[0].monthlyRequests = 0.5; }],
+    ["segment cost", p => { p.workloads[0].selectedPlan.segments[0].monthlyCost++; }],
+    ["routing overhead", p => { p.workloads[0].selectedPlan.routing!.monthlyOverhead = 4; }],
+    ["duplicate segment", p => { p.workloads[0].selectedPlan.segments[1].mode = p.workloads[0].selectedPlan.segments[0].mode; }],
+    ["attribution", p => { p.totals.attribution.routing += 1; }],
+    ["conditional commitment", p => { p.workloads[0].commitment.finalMonthlyCost = 0; }],
+    ["invented current model", p => { p.workloads[0].alternatives.push({ modelKey: "openai:unlisted", standardMonthlyCost: 0, monthlySavings: 900 }); }],
+    ["unrelated HTTPS source", p => { p.workloads[0].pricingSources = ["https://unrelated.example/pricing"]; }],
+  ] satisfies [string, (report: ReturnType<typeof relaxed>) => void][])("rejects corrupted %s during stored lookup", async (_label, alter) => {
+    const report = relaxed();
+    alter(report);
+    expect(await readPublicReport(publicId, env, mockJson({ schemaVersion: 2, report }))).toEqual({ status: "invalid_report" });
+  });
+
+  it("keeps negative marginal attribution and reconciles commitment savings independently", () => {
+    const report = projected({
+      modelKey: "groq:openai/gpt-oss-20b", taskType: "chat", qualityRequirement: "good_enough_is_fine",
+      cache: { readTokensPerRequest: 1000 }, assumptions: { easyRequestPercent: 0 },
+    });
+    expect(report.totals).toMatchObject({ monthlySavings: 8.75, attribution: { caching: -4.25, batching: 13 } });
+    expect(projected().totals).toMatchObject({ monthlySavings: 225, conditionalCommitmentSavings: 90, conditionalFinalMonthlyCost: 585 });
+  });
+
+  it.each([0, 1, Number.MAX_SAFE_INTEGER])("accepts real reports for %s zero, tiny or large-volume requests", monthlyRequests => {
+    const report = projected({ monthlyRequests, inputTokensPerRequest: 1, outputTokensPerRequest: 0, batchEligiblePercent: 100 });
+    expect(publicReportSchema.safeParse(report).success).toBe(true);
+    expect(report.totals.currentMonthlyCost).toBeCloseTo(monthlyRequests / 1e6 * 2);
+  });
+});
+
 describe("canonical links and success states", () => {
   it.each([
     "https://user@example.net", "https://example.net/path", "https://example.net/?x=1",
     "https://example.net/#x", "https://example.net\\evil", "http://example.net", "//example.net",
   ])("rejects noncanonical APP_BASE_URL %s", value => expect(appOrigin(value)).toBeNull());
+
+  it.each([undefined, "http://reports.example.net", "http://localhost:3000", "https://localhost.",
+    "https://127.1", "https://[::1]", "https://[::ffff:127.0.0.1]", "https://.", "ftp://reports.example.net",
+  ])("uses the same production origin policy for shares, social metadata and email (%s)", value => {
+    const actual = { ...env, APP_BASE_URL: value };
+    expect(appOrigin(value, actual)).toBeNull();
+    expect(brevoClient(actual).state).toBe("unavailable");
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("APP_BASE_URL", value);
+    try {
+      expect(landingMetadata().openGraph?.images).toEqual([]);
+      expect(savedReportMetadata(publicId, report).alternates).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("permits a local test origin and rejects localhost on Vercel even with a development NODE_ENV", () => {
+    expect(appOrigin("http://[::1]:3000", { NODE_ENV: "test" })).toBe("http://[::1]:3000");
+    expect(appOrigin("http://localhost:3000", { NODE_ENV: "development", VERCEL_ENV: "preview" })).toBeNull();
+    expect(appOrigin(env.APP_BASE_URL, env)).toBe(env.APP_BASE_URL);
+    expect(brevoClient(env).state).toBe("ready");
+  });
 
   it("normalizes the configured origin and accepts only matching share URLs", () => {
     expect(appOrigin("http://localhost:3000/")).toBe("http://localhost:3000");

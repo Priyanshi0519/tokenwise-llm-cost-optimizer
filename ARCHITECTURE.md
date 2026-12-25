@@ -188,6 +188,13 @@ after the original migration and before deploying the updated app. It adds new R
 rewriting existing rows or replacing the original RPC. Older application instances can still save leads. Historical
 v1 reports can be opened by their existing public UUIDs, and migration creates no email jobs.
 
+The additive [report schema v2 migration](supabase/migrations/20261224000100_report_schema_v2.sql)
+widens the report version check and updates the original writer to use the validated payload version.
+The same RPC names, grants, RLS, locks and transaction boundaries remain in place, and existing rows
+are preserved. Apply it before deploying a v2 writer. Keep a v2-aware reader available once v2 reports
+exist. The lead calculation contract stays at version 2. A stale tab with a v1 projection digest
+receives the existing recalculation response.
+
 `save_tokenwise_lead_v2` holds the same submission advisory lock as the original RPC and delegates to that
 function for the atomic report and lead insert, including UUID collision recovery. It then reads the actual
 persisted UUID. The service receives `{status: "conflict"}` or
@@ -199,10 +206,27 @@ The server builds the URL using `APP_BASE_URL`. An invalid origin fails the save
 `{schemaVersion, report}` or null. It reads the reports table alone. All RPCs use an empty search path, qualified
 relations and service-role-only grants. The browser has no direct database table access and there is no report
 listing. `readPublicReport` validates the input and response envelope, bounds the body to 132 KiB, checks the
-schema version, and parses every field using the strict public report allowlist. The page renders saved totals,
-model keys, plans and official pricing references using the original snapshot. The stored v1 schema contains
-no input-level usage assumptions, model display names, or quality evidence to render. Shared charts use text labels
-and amounts alongside decorative bars.
+matching envelope and payload versions, and parses the strict public report allowlist. Both versions validate
+non-negative expenditure, annualisation, percentage, attribution, conditional totals and consistency across
+workloads. V2 adds the baseline compliance and accounting-only flags, effective route quality, request counts,
+segment costs and router overhead. The selected plan affects operational totals. Illustrative routing and
+commitment scenarios remain separate. Request counts reconcile exactly with integer sums.
+
+Financial comparisons allow 64 times Number.EPSILON multiplied by the largest magnitude in the comparison,
+including relevant cost operands where subtraction could cancel. There is no fixed cent floor. Signed
+marginal contributions and sub-cent estimates retain their stored precision. Historical reports keep the
+recorded pricing and figures. V1 lacks request allocations, segment costs and the new quality flags, so
+the reader omits these checks and the dashboard labels the missing details. Archived model identifiers use
+bounded syntax and pricing links are restricted to known provider hosts. This does not establish the
+historical accuracy of any ID or price. V2 reports from the current snapshot also check catalogue identities,
+exact pricing references and recorded task quality. Advance the catalogue date when changing the catalogue
+to keep old v2 snapshots distinct.
+
+The canonical origin policy is shared by lead creation, Brevo and metadata. It accepts a hostname or
+address with HTTPS in hosted production and rejects localhost and loopback addresses. Loopback origins are
+allowed only in development or tests outside Vercel. The landing metadata and calculator availability
+indicator are prerendered, so deployments set their final origin and AI configuration before building.
+Runtime report reads, lead saves and provider admission use their server environment.
 
 Report responses use `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer`, and noindex/nofollow
 metadata and headers. Reports are unlisted bearer links. Anyone with the URL can read the estimate.

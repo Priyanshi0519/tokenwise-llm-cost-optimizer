@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { publicIdSchema } from "./delivery-contract";
-import { publicReportSchema, reportSchemaVersion, type PublicReport } from "./public-report-schema";
+import { publicReportSchema, supportedReportVersions, type PublicReport } from "./public-report-schema";
 import { supabaseRpc } from "./supabase-rpc";
 
 // The RPC wraps the bounded 128 KiB JSONB report in a small metadata envelope.
@@ -28,8 +28,9 @@ export async function readPublicReport(
   if (result === null) return { status: "not_found" };
   const stored = envelope.safeParse(result);
   if (!stored.success) return { status: "invalid_report" };
-  if (stored.data.schemaVersion !== reportSchemaVersion) return { status: "unsupported" };
+  if (!supportedReportVersions.some(version => version === stored.data.schemaVersion)) return { status: "unsupported" };
   // Strict nested objects define the complete allowlist. Only their parsed output reaches the page.
   const report = publicReportSchema.safeParse(stored.data.report);
-  return report.success ? { status: "found", report: report.data } : { status: "invalid_report" };
+  return report.success && report.data.schemaVersion === stored.data.schemaVersion
+    ? { status: "found", report: report.data } : { status: "invalid_report" };
 }

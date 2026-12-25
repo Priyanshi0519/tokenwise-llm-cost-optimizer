@@ -22,10 +22,8 @@ export type DeliveryResult =
 export function brevoClient(env: NodeJS.ProcessEnv, fetcher: typeof fetch = fetch) {
   if (env.EMAIL_ENABLED === undefined || env.EMAIL_ENABLED === "false") return { state: "disabled" } as const;
   const { data } = configSchema.safeParse(env);
-  const origin = appOrigin(env.APP_BASE_URL);
-  const localOrigin = origin && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname);
-  if (env.EMAIL_ENABLED !== "true" || !data || !origin ||
-    (env.NODE_ENV !== "development" && (!origin.startsWith("https://") || localOrigin))) {
+  const origin = appOrigin(env.APP_BASE_URL, env);
+  if (env.EMAIL_ENABLED !== "true" || !data || !origin) {
     return { state: "unavailable" } as const;
   }
 

@@ -51,6 +51,29 @@ function post(body: unknown, dependencies: Pick<Parameters<typeof handleLead>[1]
 }
 
 describe("lead submission", () => {
+  it("recomputes relaxed routing and sends the full v2 report through the existing persistence RPC", async () => {
+    const fixture = { ...submission, workloads: [{
+      ...submission.workloads[0], assumptions: { easyRequestPercent: 25, easyQualityRequirement: "cheapest_that_works" as const,
+        monthlyRoutingOverhead: 3 },
+    }] };
+    const { result } = calculatePortfolio(fixture);
+    if (result.kind !== "success") throw new Error("Expected a complete report");
+    const expected = projectPublicReport(result);
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json(saved));
+    const response = await post({
+      idempotencyId: randomUUID(), contact, portfolio: portfolioForSubmission(fixture),
+      reviewed: await reviewedReport(expected),
+    }, { limit: async () => 0, save: supabaseLeadWriter(config, fetcher) });
+    expect(response.status).toBe(200);
+    expect(fetcher).toHaveBeenCalledOnce();
+    const [url, init] = fetcher.mock.calls[0];
+    expect(String(url)).toMatch(/\/rest\/v1\/rpc\/save_tokenwise_lead_v2$/);
+    const payload = JSON.parse(String(init?.body));
+    expect(payload.p_report).toEqual(expected);
+    expect(payload.p_report.workloads[0]).toMatchObject({ baselineQualityCompliant: true, selectedPlan: {
+      monthlyCost: 517.6875, routing: { easyQualityRequirement: "cheapest_that_works" },
+    } });
+  });
   it.each(["400000", "8000000"])("accepts the calculator's standard CTA at the computed boundary for %s requests", async monthlyRequests => {
     const fixture = validateDraft({ ...draft, workloads: [{
       ...draft.workloads[0], monthlyRequests, inputTokensPerRequest: "70", outputTokensPerRequest: "111",

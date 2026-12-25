@@ -147,6 +147,25 @@ confirmation after restoration and editing.
   ties, extreme values and incomplete portfolios. `leads.test.ts` verifies that the server accepts
   the calculator's CTA intent at both calculated thresholds.
 
+## Report schema v2 migration verification
+
+For a fresh database, apply all three migrations in filename order. On an existing database with
+the first two versions applied, record the existing report and lead counts and a known historical
+report URL. Open **SQL Editor → New query** as the migration owner and execute
+[20261224000100_report_schema_v2.sql](supabase/migrations/20261224000100_report_schema_v2.sql) once.
+The transaction preserves existing rows and grants. In separate queries run
+[smoke_public_reports.sql](supabase/smoke_public_reports.sql) and
+[smoke_report_schema_v2.sql](supabase/smoke_report_schema_v2.sql) as the same owner. Expect both
+success messages and unchanged persistent row counts. The v2 smoke checks both stored versions,
+replay, invalid versions and rollback of a failed lead. Finally verify the historical URL and,
+after an authorised save with email off, the schema version and quality details of a new report.
+Database rollback by tightening the version check would fail after v2 writes exist. Keep the
+expanded schema and a v2-aware reader if an application release must be rolled back.
+
+Offline report tests exercise corrupted response handling, historical and current snapshots, signed
+attribution, route request and cost reconciliation, zero and extreme amounts, and source URL restrictions.
+Metadata and the real PNG renderer are tested against mocked database envelopes for both schemas.
+
 ## Pricing and quality catalogue audit
 
 Prompt 13A regressions cover the Gemini 4 default output and unified context boundaries, the trailing

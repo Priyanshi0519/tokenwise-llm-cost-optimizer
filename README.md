@@ -14,11 +14,11 @@ email. Social platforms may retain previews they fetch.
 
 ## Enable report saving and lead capture
 
-1. Keep the Data API enabled in the Supabase Free project. For a fresh database, apply
-   [20261223000100_reports_and_leads.sql](supabase/migrations/20261223000100_reports_and_leads.sql) once.
-   If Prompt 11 is already installed, leave that migration and its rows in place. With explicit approval,
-   apply [20261223000200_public_reports_and_email.sql](supabase/migrations/20261223000200_public_reports_and_email.sql)
-   in a new **SQL Editor → New query** as the database owner before deploying this application version.
+1. Keep the Data API enabled in the Supabase project. Apply the three migrations in filename order for a
+   fresh database. If the first two are already applied, run only
+   [20261224000100_report_schema_v2.sql](supabase/migrations/20261224000100_report_schema_v2.sql)
+   as the migration owner in **SQL Editor → New query** before releasing the new application.
+   Run the [rollback-only smoke tests](TESTS.md#report-schema-v2-migration-verification) before enabling public saves.
 2. In the server environment, set `SUPABASE_URL` to the HTTPS project URL and `SUPABASE_SECRET_KEY` to the
    **Secret key** from **Settings → API Keys**. Keep both values server-only. Use the existing
    `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and `AI_IP_HMAC_SECRET`. Set
@@ -34,7 +34,9 @@ email. Social platforms may retain previews they fetch.
    and click **Save my report** once. Expect a confirmed share URL and disabled email status. Copy or open the
    URL to view the stored estimate. See the [database verification steps](TESTS.md#opt-in-supabase-verification).
 
-Saving requires a complete estimate and acknowledgement that anyone with the link can view its financial
+Saved report schema v2 includes the baseline quality status, effective routing requirements, and request
+allocations. Historical v1 reports retain their recorded amounts and show where quality or routing
+detail was unavailable. Saving requires a complete estimate and acknowledgement that anyone with the link can view its financial
 estimates and recommendations. The server recalculates the estimate from the submitted workload inputs before
 saving the shareable projection. Share reports only with intended readers. Reports are unlisted and available
 without an account. Search indexing directives do not control access. The saved report excludes contact fields,
@@ -51,7 +53,7 @@ Open Graph and Twitter/X metadata for that same saved report.
 Use the validated `APP_BASE_URL` origin for canonical and image URLs. For production, set the final
 HTTPS origin before building so the prerendered landing page uses it. Locally, open
 `http://localhost:3000/opengraph-image` or add `/opengraph-image` to an existing saved report link.
-You can also render five offline fixtures for browser inspection. [Local and production verification](TESTS.md#social-preview-verification)
+You can also render offline fixtures for browser inspection. [Local and production verification](TESTS.md#social-preview-verification)
 
 Anyone with a report link can retrieve its estimates and image. TokenWise marks both as
 `private, no-store` and `noindex, nofollow`. Social platforms can still retain copies after fetching
@@ -78,12 +80,14 @@ The email status reports Brevo acceptance for sending. Verify inbox receipt manu
 
 ## Local setup
 
-Requirements: Node.js 20.9 or newer and npm.
+Use Node.js 24 and npm for development and deployment, matching CI and the repository's .nvmrc.
+Switch to Node.js 24 before installing dependencies. Node.js 23.1.0 is outside the declared ESLint
+engine range and can produce engine or module interoperability warnings.
 
 1. Install dependencies:
 
    ```bash
-   npm install
+   npm ci
    ```
 
 2. Copy `.env.example` to `.env.local` if you want to prepare local service configuration. Do not put real credentials in `.env.example`.
@@ -94,6 +98,31 @@ Requirements: Node.js 20.9 or newer and npm.
    ```
 
 4. Open [http://localhost:3000](http://localhost:3000).
+
+## Production configuration
+
+| Setting | Configuration |
+| --- | --- |
+| Framework and directory | Next.js preset, repository root |
+| Runtime and commands | Select Node.js 24, use npm ci and npm run build |
+| Build-time origin | APP_BASE_URL must be the final public HTTPS origin with no credentials, path, query or fragment. Vercel preview and production need their own intended HTTPS origins. |
+| Build-time AI availability | Set AI_INTAKE_ENABLED and the complete AI configuration for the intended calculator availability badge. Changes to the badge require a rebuild or redeploy. |
+| Runtime saving and sharing | APP_BASE_URL, SUPABASE_URL, SUPABASE_SECRET_KEY, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, AI_IP_HMAC_SECRET. LEADS_PER_IP_PER_10_MINUTES is optional. |
+| Runtime AI | AI_INTAKE_ENABLED, GROQ_API_KEY, GROQ_MODEL, AI_GLOBAL_REQUESTS_PER_MINUTE, AI_GLOBAL_TOKENS_PER_MINUTE and AI_GLOBAL_TOKENS_PER_DAY. Review AI_DAILY_BUDGET_USD, AI_GLOBAL_DAILY_REQUEST_LIMIT, AI_PER_IP_REQUESTS_PER_MINUTE and optional split token limits in [.env.example](.env.example). |
+| Runtime email | EMAIL_ENABLED, BREVO_API_KEY, EMAIL_FROM_NAME and EMAIL_FROM_ADDRESS. Keep email and AI disabled during unrelated verification. |
+| Database | Apply pending Supabase migrations and verify rollback-only smoke tests before enabling saves. |
+
+The prerendered landing metadata and calculator AI indicator capture build-time configuration. Report metadata,
+lead creation, email configuration and API admission also validate runtime settings. Invalid or missing origins
+omit absolute social URLs and prevent saving or enabled email delivery. An offline production build can omit
+the origin. Loopback origins work in local development or tests outside Vercel.
+
+Direct Vercel production ingress is required for live lead and AI rate limiting. Hosted previews leave those
+guards closed. Before release, verify that the trusted client IP header is set by the platform, Redis uses durable
+non-evicting storage for quota and budget keys, and function limits cover the full sequence of provider timeouts
+plus request processing and cold starts. Nominal sequential waits can reach roughly 22.5 seconds for intake
+and 19.5 seconds for saving with email. Verify runtime selection, ingress, timeouts, existing report links,
+cache headers and OG images on the target deployment.
 
 ## Project checks
 

@@ -1,4 +1,4 @@
-import { percentage, qualities, strategies, tasks, usd } from "@/calculator/labels";
+import { count, percentage, qualities, strategies, tasks, usd } from "@/calculator/labels";
 import type { PublicReport } from "@/leads/public-report-schema";
 import { AttributionChart, ReportSummary, SpendingChart } from "./report-summary";
 
@@ -7,8 +7,21 @@ const routeLabels = { single: "Model", easy: "Easy route", complex: "Complex rou
 const modes = { standard: "Standard processing", batch: "Batch processing" } as const;
 const caching = { none: "No caching", existing: "Existing cache", projected: "Projected cache" } as const;
 
-function PlanSegments({ plan }: { plan: Workload["selectedPlan"] }) {
+const qualityOrder = ["cheapest_that_works", "good_enough_is_fine", "must_stay_frontier"] as const;
+
+function PlanSegments({ plan, primaryQuality }: { plan: Workload["selectedPlan"]; primaryQuality: Workload["qualityRequirement"] }) {
+  const routed = plan.strategies.includes("routing");
+  const allocation = "routing" in plan ? plan.routing : null;
+  const relaxed = allocation && qualityOrder.indexOf(allocation.easyQualityRequirement) < qualityOrder.indexOf(primaryQuality);
   return (
+    <>
+    {allocation && <div className="text-sm text-slate-700">
+      <p>{relaxed ? "Relaxed easy-route quality requirement" : "Easy-route quality requirement"}: {qualities[allocation.easyQualityRequirement].label}.</p>
+      <p>{count(allocation.easyRequests)} easy requests and {count(allocation.complexRequests)} complex requests per month.</p>
+    </div>}
+    {routed && !("routing" in plan) && <p className="text-sm text-slate-700">
+      This historical snapshot does not record easy-route quality or request allocations.
+    </p>}
     <ul className="result-notes">
       {plan.segments.map((segment, index) => (
         <li key={index} className="wrap-anywhere">
@@ -16,6 +29,7 @@ function PlanSegments({ plan }: { plan: Workload["selectedPlan"] }) {
         </li>
       ))}
     </ul>
+    </>
   );
 }
 
@@ -24,7 +38,7 @@ function SavedWorkload({ workload }: { workload: Workload }) {
   return (
     <article className="result-surface result-workload">
       <div className="result-workload-heading">
-        <div><h4>{workload.label}</h4><p>{tasks[workload.taskType]} · {qualities[workload.qualityRequirement].label}</p></div>
+        <div><h4>{workload.label}</h4><p>{tasks[workload.taskType]}</p></div>
       </div>
       <dl className="result-workload-costs">
         <div><dt>Current monthly cost</dt><dd>{usd(totals.currentMonthlyCost)}</dd></div>
@@ -32,12 +46,19 @@ function SavedWorkload({ workload }: { workload: Workload }) {
         <div><dt>Monthly savings</dt><dd>{usd(totals.monthlySavings)}</dd></div>
       </dl>
       <p className="text-sm wrap-anywhere"><strong>Current model:</strong> {workload.modelKey}</p>
+      <p className="text-sm"><strong>Primary quality requirement:</strong> {qualities[workload.qualityRequirement].label}</p>
+      {"baselineQualityCompliant" in workload
+        ? !workload.baselineQualityCompliant && <p className="text-sm text-slate-700">
+          The current model fails the primary task quality requirement. {workload.accountingOnlyBaseline
+            ? "The retained baseline is for accounting only." : "Its costs are shown as an accounting reference."}
+        </p>
+        : <p className="text-sm text-slate-700">This historical snapshot does not record baseline quality compliance.</p>}
       <div>
         <h5 className="font-semibold">{selectedPlan.strategies.length ? "Recommended plan" : "Retained plan"}</h5>
         {selectedPlan.strategies.length > 0 && <p className="text-sm text-slate-700">
           {selectedPlan.strategies.map(strategy => strategies[strategy]).join(" · ")}
         </p>}
-        <PlanSegments plan={selectedPlan} />
+        <PlanSegments plan={selectedPlan} primaryQuality={workload.qualityRequirement} />
       </div>
       {workload.alternatives.length > 0 && <div>
         <h5 className="font-semibold">Eligible model alternatives</h5>
@@ -85,7 +106,7 @@ export function SavedReportDashboard({ report }: { report: PublicReport }) {
             <h4 className="font-bold">{line.label}</h4>
             {line.conditionalRouting && <div>
               <p>Hypothetical routing would cost <strong>{usd(line.conditionalRouting.monthlyCost)} per month</strong>.</p>
-              <PlanSegments plan={line.conditionalRouting} />
+              <PlanSegments plan={line.conditionalRouting} primaryQuality={line.qualityRequirement} />
             </div>}
             {line.commitment.status === "conditional" && line.commitment.monthlySavings > 0 && <p>
               Assumed {percentage(line.commitment.discount * 100)} discount on eligible spend. Potential additional savings of {usd(line.commitment.monthlySavings)} per month.
