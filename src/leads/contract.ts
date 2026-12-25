@@ -59,6 +59,7 @@ const wirePreferences = z.strictObject({
 });
 
 export const leadSubmissionSchema = z.strictObject({
+  turnstileToken: z.string().trim().min(1).max(2048).optional(),
   idempotencyId: z.uuidv4(),
   reviewed: z.strictObject({
     calculationVersion: z.int().positive(),

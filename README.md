@@ -34,6 +34,20 @@ email. Social platforms may retain previews they fetch.
    and click **Save my report** once. Expect a confirmed share URL and disabled email status. Copy or open the
    URL to view the stored estimate. See the [database verification steps](TESTS.md#opt-in-supabase-verification).
 
+### Protect public lead submissions
+
+Create a Cloudflare Turnstile widget for the exact production hostname. Set
+`NEXT_PUBLIC_TURNSTILE_SITE_KEY` to its site key and `TURNSTILE_SECRET_KEY` to its secret in the server
+environment. The lead form loads Cloudflare's official script only when the public site key is present.
+The API verifies each single-use token before saving a report, and requires a successful result for the
+configured `APP_BASE_URL` hostname and the `lead_submission` action. Missing configuration or a verification
+service timeout blocks the submission. Keep the secret server-only. Hosted Vercel previews remain closed to
+lead submissions because their rate limiter is already disabled.
+
+For local development without live verification, set `TURNSTILE_DEV_BYPASS=true` only in `.env.local` while
+`NODE_ENV=development` and outside Vercel. The bypass is ignored in production and hosted environments.
+Offline tests inject a verifier and do not call Cloudflare. Unset the local bypass when testing the real widget.
+
 Saved report schema v2 includes the baseline quality status, effective routing requirements, and request
 allocations. Historical v1 reports retain their recorded amounts and show where quality or routing
 detail was unavailable. Saving requires a complete estimate and acknowledgement that anyone with the link can view its financial
@@ -77,6 +91,9 @@ Delivery stays off until `EMAIL_ENABLED=true` is explicitly configured. Producti
 deployment origin in `APP_BASE_URL`. A localhost link is reachable only on the development machine.
 Follow the [one-email verification procedure](TESTS.md#opt-in-brevo-verification) before enabling wider use.
 The email status reports Brevo acceptance for sending. Verify inbox receipt manually during that procedure.
+If another request is already sending the same report, the atomic database claim prevents a second send and
+the concurrent request reports `uncertain`; the first request may still finish successfully. The concurrent
+response is not refreshed after that first send completes, so its status can remain uncertain.
 
 ## Local setup
 
@@ -106,8 +123,9 @@ engine range and can produce engine or module interoperability warnings.
 | Framework and directory | Next.js preset, repository root |
 | Runtime and commands | Select Node.js 24, use npm ci and npm run build |
 | Build-time origin | APP_BASE_URL must be the final public HTTPS origin with no credentials, path, query or fragment. Vercel preview and production need their own intended HTTPS origins. |
+| Build-time Turnstile widget | Set NEXT_PUBLIC_TURNSTILE_SITE_KEY for the production hostname before the Vercel build. Changing it requires a redeploy. |
 | Build-time AI availability | Set AI_INTAKE_ENABLED and the complete AI configuration for the intended calculator availability badge. Changes to the badge require a rebuild or redeploy. |
-| Runtime saving and sharing | APP_BASE_URL, SUPABASE_URL, SUPABASE_SECRET_KEY, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, AI_IP_HMAC_SECRET. LEADS_PER_IP_PER_10_MINUTES is optional. |
+| Runtime saving and sharing | APP_BASE_URL, SUPABASE_URL, SUPABASE_SECRET_KEY, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, AI_IP_HMAC_SECRET, TURNSTILE_SECRET_KEY. LEADS_PER_IP_PER_10_MINUTES is optional. |
 | Runtime AI | AI_INTAKE_ENABLED, GROQ_API_KEY, GROQ_MODEL, AI_GLOBAL_REQUESTS_PER_MINUTE, AI_GLOBAL_TOKENS_PER_MINUTE and AI_GLOBAL_TOKENS_PER_DAY. Review AI_DAILY_BUDGET_USD, AI_GLOBAL_DAILY_REQUEST_LIMIT, AI_PER_IP_REQUESTS_PER_MINUTE and optional split token limits in [.env.example](.env.example). |
 | Runtime email | EMAIL_ENABLED, BREVO_API_KEY, EMAIL_FROM_NAME and EMAIL_FROM_ADDRESS. Keep email and AI disabled during unrelated verification. |
 | Database | Apply pending Supabase migrations and verify rollback-only smoke tests before enabling saves. |
@@ -184,6 +202,11 @@ The **AI-assisted** tab offers manual entry even when extraction is disabled. Th
 Groq JSON Object Mode handles JSON syntax. TokenWise validates the structure, field values and quoted
 evidence on the server before offering an editable draft for human review. A December 24, 2026 controlled
 live request verified the updated prompt and browser review flow. [Live verification record](TESTS.md#december-24-2026-live-groq-verification)
+
+When a provider response has missing, malformed or inconsistent usage, accounting retains the full maximum
+monetary reservation and separate token ceilings. This can temporarily or permanently reduce availability
+after a provider error because the service cannot reliably determine actual usage. The conservative charge
+preserves the configured spending cap; do not release it without trustworthy usage evidence.
 
 **Keep `AI_INTAKE_ENABLED=false` until you explicitly enable it after verification.** Keep Groq and Upstash on unbilled Free plans for $0 actual expenditure. The old guard applied the 131,072-token model ceiling to the 8,000 TPM quota, blocking every extraction. Prompt 09D uses an estimate from each serialized request for operational admission and independently reserves $0.022672 against the hard $5 daily list-price-equivalent ceiling. Actual usage may exceed the estimate. Groq enforces its own account limits. [Groq free-plan limits](https://console.groq.com/docs/rate-limits)
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Script from "next/script";
 import type { Calculation } from "@/calculator/calculation";
 import type { CalculatorSubmission } from "@/calculator/validation";
 import {
@@ -24,6 +25,16 @@ const failureMessages: Record<string, string> = {
 };
 const temporaryFailure = "Saving is temporarily unavailable. Your estimate is still here. Try again.";
 
+type TurnstileApi = {
+  render: (container: HTMLElement, options: {
+    sitekey: string; action: "lead_submission"; callback: (token: string) => void;
+    "expired-callback": () => void; "timeout-callback": () => void; "error-callback": () => void;
+  }) => string;
+  reset: (widgetId: string) => void;
+  remove: (widgetId: string) => void;
+};
+declare global { interface Window { turnstile?: TurnstileApi } }
+
 export function LeadForm({ result, submission, intent }: {
   result: Extract<Calculation["result"], { kind: "success" }>;
   submission: CalculatorSubmission;
@@ -35,9 +46,30 @@ export function LeadForm({ result, submission, intent }: {
   const [fields, setFields] = useState<Record<string, string>>({});
   const active = useRef<AbortController | null>(null);
   const lastAttempt = useRef<{ contact: string; id: string } | null>(null);
+  const widgetHost = useRef<HTMLDivElement>(null);
+  const widgetId = useRef<string | null>(null);
+  const challengeToken = useRef("");
+  const [scriptReady, setScriptReady] = useState(false);
+  const [challengeError, setChallengeError] = useState(false);
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   const [button, success, purpose] = copy[intent];
 
   useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => {
+    if (!siteKey || !scriptReady || !widgetHost.current || !window.turnstile || widgetId.current) return;
+    widgetId.current = window.turnstile.render(widgetHost.current, {
+      sitekey: siteKey,
+      action: "lead_submission",
+      callback: token => { challengeToken.current = token; setChallengeError(false); },
+      "expired-callback": () => { challengeToken.current = ""; setChallengeError(true); },
+      "timeout-callback": () => { challengeToken.current = ""; setChallengeError(true); },
+      "error-callback": () => { challengeToken.current = ""; setChallengeError(true); },
+    });
+    return () => {
+      if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current);
+      widgetId.current = null;
+    };
+  }, [scriptReady, siteKey]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,6 +90,11 @@ export function LeadForm({ result, submission, intent }: {
       form.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
       return;
     }
+    if (siteKey && !challengeToken.current) {
+      setChallengeError(true);
+      setError("Complete the verification challenge before saving.");
+      return;
+    }
     setFields({});
     const controller = new AbortController();
     active.current = controller;
@@ -73,6 +110,7 @@ export function LeadForm({ result, submission, intent }: {
         method: "POST", headers: { "Content-Type": "application/json" },
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(25_000)]),
         body: JSON.stringify({
+          turnstileToken: siteKey ? challengeToken.current : undefined,
           idempotencyId: lastAttempt.current.id, reviewed,
           portfolio: portfolioForSubmission(submission), contact: contact.data,
         }),
@@ -85,11 +123,14 @@ export function LeadForm({ result, submission, intent }: {
         setSaved(confirmation.data);
       } else {
         const code = body && typeof body === "object" && "code" in body && typeof body.code === "string" ? body.code : "";
-        setError(Object.hasOwn(failureMessages, code) ? failureMessages[code] : temporaryFailure);
+        setError(code === "challenge_invalid" ? "Verification expired or was rejected. Complete the challenge and try again."
+          : Object.hasOwn(failureMessages, code) ? failureMessages[code] : temporaryFailure);
       }
     } catch {
       if (!controller.signal.aborted) setError(temporaryFailure);
     } finally {
+      challengeToken.current = "";
+      if (widgetId.current && window.turnstile) window.turnstile.reset(widgetId.current);
       if (!controller.signal.aborted) setPending(false);
       active.current = null;
     }
@@ -107,6 +148,12 @@ export function LeadForm({ result, submission, intent }: {
     <div className="w-full min-w-0 space-y-3">
       {saved ? <SavedReportActions saved={saved} message={success} /> :
         <form className="space-y-4" onSubmit={submit} noValidate aria-label={button} aria-describedby="lead-privacy">
+          {siteKey && <>
+            <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" strategy="afterInteractive"
+              onReady={() => setScriptReady(true)} onError={() => setChallengeError(true)} />
+            <div ref={widgetHost} aria-label="Human verification" />
+            {challengeError && <p className="calc-error" role="status">Verification needs attention. Complete the challenge again.</p>}
+          </>}
           <p id="lead-privacy" className="text-sm text-slate-600">
             We store your email and any company, role and spending band you provide to {purpose}.
             Supabase stores these details separately from the shareable workload estimates and model recommendations.

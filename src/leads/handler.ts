@@ -11,6 +11,7 @@ import type { DeliverReport } from "./deliver-report";
 import { publicReportUrl } from "./app-origin";
 import type { EmailStatus } from "./delivery-contract";
 import type { CurrentPublicReport } from "./public-report-schema";
+import type { VerifyChallenge } from "./turnstile";
 
 function reply(status: number, code: string, retryAfter?: number) {
   const headers = new Headers({ "Cache-Control": "no-store" });
@@ -23,6 +24,7 @@ export async function handleLead(request: Request, dependencies: {
   save: SaveLead | null;
   origin: string | null;
   deliver: DeliverReport;
+  verifyChallenge: VerifyChallenge | null;
 }) {
   if (!dependencies.limit) return reply(503, "security_unavailable");
   if (!dependencies.save) return reply(503, "database_unavailable");
@@ -46,6 +48,10 @@ export async function handleLead(request: Request, dependencies: {
   }
   const parsed = leadSubmissionSchema.safeParse(body);
   if (!parsed.success) return reply(400, "invalid_input");
+  if (!dependencies.verifyChallenge) return reply(503, "challenge_unavailable");
+  const challenge = await dependencies.verifyChallenge(parsed.data.turnstileToken);
+  if (challenge === "unavailable") return reply(503, "challenge_unavailable");
+  if (challenge !== "verified") return reply(403, "challenge_invalid");
   const { reviewed, portfolio, contact, idempotencyId } = parsed.data;
   if (reviewed.calculationVersion !== calculationVersion || reviewed.catalogueAsOf !== snapshot.pricing.asOf) {
     return reply(409, "report_version_mismatch");

@@ -11,6 +11,7 @@ import { contactSchema, intentByClassification, maxLeadBodyBytes, portfolioForSu
 import { handleLead } from "@/leads/handler";
 import { projectPublicReport, publicReportSchema } from "@/leads/public-report";
 import { leadLimiter } from "@/leads/rate-limit";
+import { turnstileVerifier } from "@/leads/turnstile";
 import { supabaseLeadWriter, type LeadWrite, type SaveLead } from "@/leads/supabase";
 import { LeadForm } from "@/components/calculator/lead-form";
 import { Results } from "@/components/calculator/report";
@@ -40,17 +41,33 @@ async function payload() {
 }
 
 function post(body: unknown, dependencies: Pick<Parameters<typeof handleLead>[1], "limit" | "save"> &
-  Partial<Pick<Parameters<typeof handleLead>[1], "origin" | "deliver">> = {
+  Partial<Pick<Parameters<typeof handleLead>[1], "origin" | "deliver" | "verifyChallenge">> = {
     limit: async () => 0, save: vi.fn<SaveLead>().mockResolvedValue(saved),
   },
   contentType = "application/json", raw = false) {
   return handleLead(new Request("http://localhost/api/leads", {
     method: "POST", headers: { "Content-Type": contentType, Host: "untrusted.example", "X-Forwarded-Host": "other.example" },
     body: raw ? String(body) : JSON.stringify(body),
-  }), { origin: "http://localhost:3000", deliver: async () => "disabled", ...dependencies });
+  }), { origin: "http://localhost:3000", deliver: async () => "disabled",
+    verifyChallenge: async () => "verified", ...dependencies });
 }
 
 describe("lead submission", () => {
+  it.each(["invalid", "unavailable"] as const)("blocks challenge %s before persistence", async challenge => {
+    const save = vi.fn<SaveLead>();
+    const deliver = vi.fn();
+    const response = await post(await payload(), { limit: async () => 0, save, deliver,
+      verifyChallenge: async () => challenge });
+    expect(response.status).toBe(challenge === "invalid" ? 403 : 503);
+    expect(save).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
+  });
+  it("fails closed when verification is not configured", async () => {
+    const save = vi.fn<SaveLead>();
+    const response = await post(await payload(), { limit: async () => 0, save, verifyChallenge: null });
+    expect(response.status).toBe(503);
+    expect(save).not.toHaveBeenCalled();
+  });
   it("recomputes relaxed routing and sends the full v2 report through the existing persistence RPC", async () => {
     const fixture = { ...submission, workloads: [{
       ...submission.workloads[0], assumptions: { easyRequestPercent: 25, easyQualityRequirement: "cheapest_that_works" as const,
@@ -253,6 +270,44 @@ describe("lead submission", () => {
     expect(conflict.status).toBe(409);
     expect(await conflict.json()).toEqual({ code: "submission_conflict" });
     expect(rows.size).toBe(1);
+  });
+});
+
+describe("Turnstile verification", () => {
+  const env = { NODE_ENV: "production", TURNSTILE_SECRET_KEY: "server_secret_fixture" } as NodeJS.ProcessEnv;
+  it("checks success, canonical hostname and lead action with the server-only secret", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+      success: true, hostname: "reports.example.net", action: "lead_submission",
+    }));
+    const verify = turnstileVerifier(env, "https://reports.example.net", fetcher)!;
+    expect(await verify("single-use-token")).toBe("verified");
+    const [, init] = fetcher.mock.calls[0];
+    expect(String(init?.body)).toContain("secret=server_secret_fixture");
+    expect(String(init?.body)).toContain("response=single-use-token");
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+  });
+  it.each([
+    [{ success: false, hostname: "reports.example.net", action: "lead_submission" }, "invalid"],
+    [{ success: true, hostname: "other.example.net", action: "lead_submission" }, "invalid"],
+    [{ success: true, hostname: "reports.example.net", action: "other" }, "invalid"],
+  ] as const)("rejects provider result %j", async (result, expected) => {
+    const verify = turnstileVerifier(env, "https://reports.example.net", vi.fn<typeof fetch>().mockResolvedValue(Response.json(result)))!;
+    expect(await verify("single-use-token")).toBe(expected);
+  });
+  it("rejects missing tokens and handles provider timeouts as unavailable", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockRejectedValue(new Error("timeout"));
+    const verify = turnstileVerifier(env, "https://reports.example.net", fetcher)!;
+    expect(await verify(undefined)).toBe("invalid");
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(await verify("single-use-token")).toBe("unavailable");
+  });
+  it("permits only an explicit non-Vercel local development bypass", () => {
+    expect(turnstileVerifier({ NODE_ENV: "development", TURNSTILE_DEV_BYPASS: "true" } as NodeJS.ProcessEnv,
+      "http://localhost:3000")).not.toBeNull();
+    expect(turnstileVerifier({ NODE_ENV: "production", TURNSTILE_DEV_BYPASS: "true" } as NodeJS.ProcessEnv,
+      "https://reports.example.net")).toBeNull();
+    expect(turnstileVerifier({ NODE_ENV: "development", VERCEL: "1", TURNSTILE_DEV_BYPASS: "true" } as NodeJS.ProcessEnv,
+      "https://preview.example.net")).toBeNull();
   });
 });
 
